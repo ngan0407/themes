@@ -20,5 +20,7 @@ that do NOT move with the AI/semis basket. Design brief and live **Status** sect
 - `python run.py discord-import <batch.json>` / `python run.py discord-cursors`.
 - `python run.py doctor`: what inputs are visible.
 - `python run.py board`: today's theme board -> `data/boards/<date>.html|md|json`.
+- `python run.py report --date <date>`: PDF of the board plus Claude's analysis (`data/analysis/<date>.json`)
+  -> `reports/<date>_theme_report.pdf` (private, git-ignored).
 - `python run.py board --fetch-prices`: also download free Yahoo closes (no key, no credits) for the
   crowding and AI-correlation scores. Without prices those scores fall back to proxies (flagged).

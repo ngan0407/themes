@@ -29,6 +29,12 @@ Everything is read-only towards X, Discord and the X consensus system.
 4. **Import**: `python run.py discord-import data/discord/inbox/<file>.json` → must print `no gaps`.
    If it lists gaps, re-read those channels from their cursor and import again.
 5. **Board**: `python run.py board --x-root <staged X folder>` (laptop users: add `--fetch-prices`).
-6. **Commit back** to `E:\Claude_Projects\Themes\data\` (discord store, inbox batch, board files) and send
-   the HTML board to the user as a private file (never an artifact: it holds subscriber/member content).
-7. **Attachments** are only logged (count + message link); opening one needs the user's approval.
+6. **Claude's analysis**: read `data/boards/<date>.json` and write `data/analysis/<date>.json` (headline,
+   executive_summary, regime, themes{key:{verdict,view,bull,bear,watch}}, radar_notes{TICKER:note},
+   divergences, watchlist, caveats). Check every number against the board / `data/sources/events.jsonl`.
+7. **PDF**: `python run.py report --date <date>` -> `reports/<date>_theme_report.pdf` (board data + analysis;
+   needs reportlab). Render a page or two and look at them before sending.
+8. **Commit back** to `E:\Claude_Projects\Themes\` (`data\` discord store, inbox batch, board and analysis files;
+   `reports\` PDF) and send the PDF to the user as a private file (never an artifact: it holds
+   subscriber/member content).
+9. **Attachments** are only logged (count + message link); opening one needs the user's approval.

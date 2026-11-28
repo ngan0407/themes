@@ -83,7 +83,15 @@ def build_radar(s: Settings, as_of: date, days: int = 14) -> dict[str, RadarRow]
     except (OSError, ValueError, re.error):
         excl = re.compile(r"$^")
     seen = set()
-    for e in sorted(load_events(s).values(), key=lambda e: e.get("day", "")):
+    events = list(load_events(s).values())
+    # OpenInsider's cluster page reports the combined total of all insiders ("3 insiders"); the individual
+    # purchases on its other page are parts of that total. Keep the cluster row, drop the parts.
+    clusters = {(e.get("ticker"), e.get("day")): e.get("amount_usd") or 0 for e in events
+                if e.get("kind") == "insider_buy" and re.match(r"\d+ insiders", e.get("actor") or "")}
+    events = [e for e in events if not (e.get("kind") == "insider_buy" and (e.get("ticker"), e.get("day")) in clusters
+                                        and not re.match(r"\d+ insiders", e.get("actor") or "")
+                                        and (e.get("amount_usd") or 0) <= clusters[(e.get("ticker"), e.get("day"))])]
+    for e in sorted(events, key=lambda e: e.get("day", "")):
         tk = (e.get("ticker") or "").upper()
         if not tk or not (start <= e.get("day", "") <= as_of.isoformat()) or e.get("kind") == "policy":
             continue

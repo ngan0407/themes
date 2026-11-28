@@ -122,7 +122,8 @@ def test_radar_dedup_exclude_and_size(tmp_path):
     ]
     store_events(s, ev)
     r = build_radar(s, date(2026, 11, 28))
-    assert r["SMOL"].kinds["insider_buy"] == 1             # overlapping pages counted once
+    assert r["SMOL"].kinds["insider_buy"] == 1             # cluster total kept, its individual part dropped
+    assert "same trade, cluster page" in r["SMOL"].lines[0]
     assert "FNDX" not in r                                   # funds excluded
     assert r["SMOL"].score > r["BIG"].score                  # small caps weigh more
     ev2 = [{"id": "w", "source": "war.gov", "kind": "contract", "day": "2026-11-23", "ticker": "", "company": "Sabre Systems LLC",

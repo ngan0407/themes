@@ -1,2 +1,3 @@
 # v0 runs on the Python standard library only.
 pytest>=8
+reportlab>=4  # PDF report only (python run.py report)
