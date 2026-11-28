@@ -1,0 +1,9 @@
+# never commit data, boards, caches or keys
+data/
+reports/
+*.env
+api_key*
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc

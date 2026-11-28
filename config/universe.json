@@ -1,0 +1,12 @@
+{
+  "note": "ai_basket: tickers that move with the AI/semis trade, used for the correlation fallback when no prices are available (price correlation to SMH is used when prices exist). second_order: tag -> suppliers / picks-and-shovels you want shown for a theme; starts empty, add your own. index_like: never mapped as theme tickers.",
+  "ai_basket": [
+    "NVDA", "AMD", "AVGO", "TSM", "ASML", "MU", "MRVL", "ARM", "INTC", "QCOM", "TXN", "ADI", "AMAT", "LRCX",
+    "KLAC", "SNPS", "CDNS", "SMCI", "DELL", "HPE", "ANET", "VRT", "ORCL", "CRWV", "NBIS", "COHR", "LITE",
+    "CLS", "ALAB", "CRDO", "MPWR", "ON", "NXPI", "MCHP", "TER", "ONTO", "SNDK", "WDC", "STX", "GOOGL",
+    "MSFT", "META", "AMZN", "PLTR", "SMH", "SOXX", "SOXL"
+  ],
+  "index_like": ["SPY", "QQQ", "IWM", "DIA", "SPX", "NDX", "NQ", "ES", "RTY", "YM", "VIX", "DXY", "TNX", "10Y",
+                 "BTC", "ETH", "GC", "CL", "GOLD", "SMH", "SOXX", "SOXL", "TQQQ", "SQQQ", "XLK", "XLE", "XLF"],
+  "second_order": {}
+}

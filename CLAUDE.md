@@ -1,0 +1,21 @@
+# Theme engine: instructions for Claude
+
+Standalone system that finds durable, investable themes early, biased toward high reward/risk names
+that do NOT move with the AI/semis basket. Design brief and live **Status** section: claude.ai project
+"X_Big Picture", doc `claude/theme-engine-design.md`. Read its Status section first.
+
+## Rules that always apply
+- Separate system. Never change anything in the X consensus system (`E:\Claude_Projects\X`): its
+  code, skill, reports or schedule. Its files are read-only inputs.
+- Ask the user first before anything that posts or types anywhere (X, Discord), downloads
+  attachments, spends credits or adds paid data, or adds API keys.
+- Discord / X are read-only. Private subscriber or member content stays in `data/` (private);
+  never in artifacts, never committed. `data/` is git-ignored.
+- Never move or print API key files.
+- Run `python -m pytest -q` before saying a code change works.
+
+## Use
+- `python run.py doctor`: what inputs are visible.
+- `python run.py board`: today's theme board -> `data/boards/<date>.html|md|json`.
+- `python run.py board --fetch-prices`: also download free Yahoo closes (no key, no credits) for the
+  crowding and AI-correlation scores. Without prices those scores fall back to proxies (flagged).

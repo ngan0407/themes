@@ -1,0 +1,43 @@
+{
+  "note": "Theme engine settings. Paths to other systems are read-only inputs; the engine works if they are missing.",
+  "inputs": {
+    "x_root": "E:\\Claude_Projects\\X"
+  },
+  "windows": {
+    "score_days": 30,
+    "recent_days": 7,
+    "prior_days": 21,
+    "decay_half_life_days": 14,
+    "dead_after_days": 30,
+    "compare_days": 7
+  },
+  "thresholds": {
+    "min_mentions": 2,
+    "min_handles": 1,
+    "merge_overlap": 0.6,
+    "first_order_share": 0.3,
+    "first_order_min_mentions": 2,
+    "move_points": 5.0
+  },
+  "weights": {
+    "breadth": 0.25,
+    "conviction": 0.20,
+    "acceleration": 0.15,
+    "expert": 0.15,
+    "research_action": 0.25
+  },
+  "penalties": {
+    "crowding": 0.35,
+    "ai_correlation": 0.40
+  },
+  "expert_cohorts": ["PM", "INSIDER", "FUNDAMENTAL", "SPECIALIST", "FLOW"],
+  "independence_groups": {
+    "aion": ["DeepInference", "TradableAstro", "CMSinvestments", "AionAnalytics", "jdiep23", "stepnotonpets"]
+  },
+  "prices": {
+    "benchmark": "SPY",
+    "ai_basket_etf": "SMH",
+    "corr_days": 60,
+    "move_days": 63
+  }
+}

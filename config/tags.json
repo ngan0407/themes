@@ -1,0 +1,31 @@
+{
+  "note": "Tag hygiene. aliases: variant -> canonical tag. context: market-wide tags that are not investable themes (shown in a footnote, not on the board). Edit freely.",
+  "aliases": {
+    "co-packaged-optics": "cpo",
+    "co-packaged optics": "cpo",
+    "optics": "optical",
+    "photonics": "optical",
+    "silicon-photonics": "optical",
+    "memory": "dram",
+    "high-bandwidth-memory": "hbm",
+    "flash": "nand",
+    "space": "satellite",
+    "d2d": "satellite",
+    "direct-to-device": "satellite",
+    "nuclear-power": "nuclear",
+    "smr": "nuclear",
+    "data-center-power": "power",
+    "datacenter-power": "power",
+    "neoclouds": "neocloud",
+    "drones": "drone",
+    "defence": "defense",
+    "rare-earths": "rare-earth",
+    "quantum-computing": "quantum"
+  },
+  "context": [
+    "macro", "market", "markets", "regime", "breadth", "sentiment", "positioning", "liquidity",
+    "fed", "rates", "yields", "vix", "volatility", "earnings", "ta", "technicals", "flows",
+    "options", "gamma", "cta", "vol-control", "seasonality", "risk", "credit", "dollar", "dxy",
+    "fear", "euphoria", "bottom", "top", "rotation", "indices", "spx", "qqq", "ndx", "es", "nq"
+  ]
+}
