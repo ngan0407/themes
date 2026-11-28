@@ -16,7 +16,7 @@ from .cluster import build_themes
 from .config import Settings
 from .models import Harvest, Theme
 from .prices import Prices
-from .score import score_theme
+from .score import score_theme, volume
 
 STATUS_ORDER = ["new", "strengthening", "steady", "weakening", "dead"]
 
@@ -38,8 +38,10 @@ def compute(h: Harvest, s: Settings, as_of: date, prices: Prices | None) -> tupl
     if h.cohorts:
         size = len({s.source_id(x) for x in h.cohorts})
     meta["cohort_size"] = size
+    vol = volume(h.mentions, s, as_of)
+    meta["volume_recent_prior"] = vol
     for t in themes:
-        score_theme(t, s, as_of, h.cohorts, size, prices)
+        score_theme(t, s, as_of, h.cohorts, size, prices, vol)
     themes.sort(key=lambda t: -t.score)
     return themes, meta
 

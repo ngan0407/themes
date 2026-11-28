@@ -21,18 +21,32 @@
   },
   "weights": {
     "breadth": 0.25,
-    "conviction": 0.20,
+    "conviction": 0.2,
     "acceleration": 0.15,
     "expert": 0.15,
     "research_action": 0.25
   },
   "penalties": {
     "crowding": 0.35,
-    "ai_correlation": 0.40
+    "ai_correlation": 0.4,
+    "untickered": 0.4
   },
-  "expert_cohorts": ["PM", "INSIDER", "FUNDAMENTAL", "SPECIALIST", "FLOW"],
+  "expert_cohorts": [
+    "PM",
+    "INSIDER",
+    "FUNDAMENTAL",
+    "SPECIALIST",
+    "FLOW"
+  ],
   "independence_groups": {
-    "aion": ["DeepInference", "TradableAstro", "CMSinvestments", "AionAnalytics", "jdiep23", "stepnotonpets"]
+    "aion": [
+      "DeepInference",
+      "TradableAstro",
+      "CMSinvestments",
+      "AionAnalytics",
+      "jdiep23",
+      "stepnotonpets"
+    ]
   },
   "prices": {
     "benchmark": "SPY",

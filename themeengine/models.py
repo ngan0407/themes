@@ -28,6 +28,7 @@ class Mention:
     status: str = ""            # calls: open | target_hit | stopped | closed_by_author
     stop: float | None = None
     theses: list[str] = field(default_factory=list)
+    early: bool = False         # came from an under-the-radar section
 
 
 @dataclass

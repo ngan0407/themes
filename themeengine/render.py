@@ -25,7 +25,7 @@ def to_markdown(b: Board, max_evidence: int = 6) -> str:
     out = [f"# Theme board {b.as_of}", "",
            f"Compared to: {b.compared_to}. Themes: {len(b.themes)}. Independent cohort size: {b.meta.get('cohort_size')}.", ""]
     out += ["| Status | Theme | Score | Δ | Direction | First-order | Flags |", "|---|---|---|---|---|---|---|"]
-    for t in b.themes:
+    for t in sorted(b.themes, key=lambda t: not t.first_order):
         st = b.status[t.key]
         out.append(f"| {ICON[st]} {st} | **{t.key}**{(' (+' + ', '.join(t.tags[1:]) + ')') if len(t.tags) > 1 else ''} "
                    f"| {t.score:.1f} | {_delta(b, t.key, t.score)} | {t.direction} | {', '.join(t.first_order) or '-'} "
@@ -100,14 +100,14 @@ def _meter(label: str, v: float, note: str, pen: bool = False) -> str:
 
 
 def to_html(b: Board, max_evidence: int = 25) -> str:
-    rows, cards = [], []
+    rows, nrows, cards = [], [], []
     for t in b.themes:
         st = b.status[t.key]
         d = _delta(b, t.key, t.score)
         dcls = "" if d == "new" else ("up" if d.startswith("+") and d != "+0.0" else "down" if d.startswith("-") else "")
         flags = "".join(f'<span class="flag{" alpha" if f == "off-basket" else ""}">{_e(f)}</span>' for f in t.flags)
         tick = "".join(f'<span class="chip">{_e(x)}</span>' for x in t.first_order) or "–"
-        rows.append(f'<tr><td class="st {st}"><span class="dot"></span>{ICON[st]} {st}</td>'
+        (rows if t.first_order else nrows).append(f'<tr><td class="st {st}"><span class="dot"></span>{ICON[st]} {st}</td>'
                     f'<td><a href="#t-{_e(t.key)}"><b>{_e(t.key)}</b></a>'
                     f'{("<br><small>+ " + _e(", ".join(t.tags[1:])) + "</small>") if len(t.tags) > 1 else ""}</td>'
                     f'<td class="num">{t.score:.1f}</td><td class="num {dcls}">{d}</td><td>{_e(t.direction)}</td>'
@@ -149,7 +149,10 @@ def to_html(b: Board, max_evidence: int = 25) -> str:
             f"<h1>Theme board · {b.as_of}</h1><p class=sub>Compared to {_e(b.compared_to)} · {len(b.themes)} themes · "
             f"independent cohort {b.meta.get('cohort_size')} · <b>Private: contains subscriber content.</b></p>"
             f"<table><thead><tr><th>Status</th><th>Theme</th><th>Score</th><th>Δ</th><th>Direction</th><th>First-order</th>"
-            f"<th>Flags</th></tr></thead><tbody>{''.join(rows)}</tbody></table>{''.join(cards)}"
+            f"<th>Flags</th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
+            + (f"<h2>Narratives without tickers yet</h2><table><thead><tr><th>Status</th><th>Theme</th><th>Score</th><th>Δ</th>"
+               f"<th>Direction</th><th>First-order</th><th>Flags</th></tr></thead><tbody>{''.join(nrows)}</tbody></table>" if nrows else "")
+            + f"{''.join(cards)}"
             f"<p class=foot>Score = 100 × weighted(breadth, conviction, acceleration, expert, data/action) × (1 − 0.35·crowding) × "
             f"(1 − 0.40·AI/semis correlation). <b>off-basket</b> = low AI/semis correlation and low crowding. "
             f"Market-context tags set aside: {ctx or '–'}.{(' Dropped off since comparison: ' + dropped + '.') if dropped else ''}</p>"

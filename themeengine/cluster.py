@@ -93,8 +93,11 @@ def build_themes(h: Harvest, s: Settings, as_of: date) -> tuple[list[Theme], dic
 
     # theses
     by_id = {t.id: t for t in h.theses}
+    cites = Counter(x for m in talk for x in m.theses)
     for th_ in themes:
-        linked = Counter(x for m in th_.mentions for x in m.theses if x in by_id)
+        # linked = cited by >= 2 of the theme's findings and >= 25% of all that thesis's citations
+        cnt = Counter(x for m in th_.mentions for x in m.theses if x in by_id)
+        linked = {x for x, n in cnt.items() if n >= 2 and n >= 0.25 * cites[x]}
         words = [re.escape(t) for t in th_.tags if len(t) >= 3]
         rx = re.compile(r"(?<![a-z])(" + "|".join(words) + r")(?![a-z])", re.I) if words else None
         for t in h.theses:

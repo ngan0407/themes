@@ -21,10 +21,12 @@ from pathlib import Path
 from .config import Settings
 from .models import Harvest, Mention, ThesisRec
 
+# actions = someone did something with money, a filing, a vote, a contract or a rule (design brief)
 ACTION_RE = re.compile(
-    r"\b(bought|buys|buying|purchas\w*|sold|sells|selling|form ?4|13d|13g|filed|filing|files|awarded|award|"
-    r"contract|voted|votes|permit\w*|tariff\w*|export control\w*|ban(ned|s)?|signed|acquir\w*|stake|"
-    r"buyback|repurchas\w*|insider buy\w*|purchase orders?|backlog)\b",
+    r"\b(bought|buys|buying|purchas\w*|sold(?! out)|sells|selling (?:shares|stock|stake)|form ?4|13d|13g|"
+    r"filed|filing|awarded|wins? (?:a |the )?\$?[\w.]* ?contract|contract (?:win|award)\w*|"
+    r"voted|votes|permit(?:s|ted)?|tariffs? (?:imposed|announced|raised|on)|export controls? (?:on|tighten\w*|imposed)|"
+    r"entity list|ban(?:ned|s)? |signed|acquir\w*|stake|buyback|repurchas\w*|insider buy\w*|purchase orders?)\b",
     re.I,
 )
 NUMBER_RE = re.compile(r"(\d[\d,.]*\s?(%|bn|b\b|m\b|mn|k\b|x\b|gw|mw|bps)|\$\s?\d)", re.I)
@@ -45,13 +47,33 @@ def _day(v) -> date | None:
             return None
 
 
+TAG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,23}$")
+MATRIX_ROW_RE = re.compile(r"·\s*Stance:", re.I)
+
+
 def norm_tag(tag: str, s: Settings) -> str:
     t = re.sub(r"\s+", "-", str(tag).strip().lower().lstrip("#"))
     return s.aliases.get(t, t)
 
 
-def norm_ticker(t: str) -> str:
-    return str(t).strip().lstrip("$").upper()
+def split_tags(raw: list, s: Settings) -> tuple[list[str], list[str]]:
+    """(theme tags, section headings). A heading is a configured section prefix or anything that
+    is not a short lower-case-with-dashes tag (the reports sometimes tag a finding with its section)."""
+    tags, secs = set(), set()
+    for x in raw or []:
+        if not str(x).strip():
+            continue
+        t = norm_tag(x, s)
+        if not TAG_RE.match(t) or any(t.startswith(p) for p in s.sections):
+            secs.add(t)
+        else:
+            tags.add(t)
+    return sorted(tags), sorted(secs)
+
+
+def norm_ticker(t: str, s: Settings | None = None) -> str:
+    x = str(t).strip().lstrip("$").upper()
+    return s.ticker_aliases.get(x, x) if s else x
 
 
 def classify(text: str, verified: str) -> str:
@@ -115,16 +137,22 @@ def harvest_x(s: Settings) -> Harvest:
             if not day or len(claim) < 8:
                 h.warnings.append(f"{f.name} #{i}: missing day or claim, skipped")
                 continue
+            tags, secs = split_tags(it.get("themes"), s)
+            if MATRIX_ROW_RE.search(claim) or any(any(x.startswith(p) for p in s.matrix_sections) for x in secs):
+                continue  # ticker-matrix table row: duplicates the calls file
             mid = _mid("ins", day, claim)
             if mid in seen:
                 continue
             seen.add(mid)
             verified = str(it.get("verified") or "n/a")
+            handle = str(it.get("source_handle") or "").strip().lstrip("@")
+            if handle.lower() in ("n/a", "na", "none", "-", "?"):
+                handle = ""
             h.mentions.append(Mention(
-                id=mid, source="x-insight", day=day, handle=str(it.get("source_handle") or "").lstrip("@"),
+                id=mid, source="x-insight", day=day, handle=handle,
                 text=claim,
-                tickers=sorted({norm_ticker(t) for t in it.get("tickers") or [] if str(t).strip()}),
-                tags=sorted({norm_tag(t, s) for t in it.get("themes") or [] if str(t).strip()}),
+                tickers=sorted({norm_ticker(t, s) for t in it.get("tickers") or [] if str(t).strip()}),
+                tags=tags, early=any(any(x.startswith(p) for p in s.early_sections) for x in secs),
                 kind=classify(claim, verified), verified=verified, url=str(it.get("source_url") or ""),
                 report=report, theses=[str(x) for x in it.get("theses") or []],
             ))
@@ -141,7 +169,7 @@ def harvest_x(s: Settings) -> Harvest:
         for i, c in enumerate(d.get("calls") or []):
             if not isinstance(c, dict):
                 continue
-            day, tk = _day(c.get("made_at")), norm_ticker(c.get("ticker") or "")
+            day, tk = _day(c.get("made_at")), norm_ticker(c.get("ticker") or "", s)
             direction = str(c.get("direction") or "").lower()
             if not day or not tk or direction not in ("long", "short") or not c.get("handle"):
                 h.warnings.append(f"{f.name} #{i}: incomplete call, skipped")
@@ -179,9 +207,52 @@ def harvest_x(s: Settings) -> Harvest:
                 history=[e for e in t.get("history") or [] if isinstance(e, dict)],
             ))
         h.sources["x-theses"] = len(h.theses)
+    h.sources["x-insights kept"] = sum(1 for m in h.mentions if m.source == "x-insight")
     return h
 
 
 def harvest(s: Settings) -> Harvest:
     """All sources. v0: X system only; later versions append Discord, transcripts, news."""
-    return harvest_x(s)
+    h = harvest_x(s)
+    validate_tags(h, s)
+    return h
+
+
+def _kw_hit(tag: str, text: str, s: Settings) -> bool:
+    words = s.keywords.get(tag) or [w for w in re.split(r"[-\s]+", tag) if len(w) >= 3] or [tag]
+    low = text.lower()
+    return any(re.search(r"(?<![a-z])" + re.escape(w), low) for w in words)
+
+
+def validate_tags(h: Harvest, s: Settings) -> None:
+    """Drop theme tags the finding's own text doesn't support (the X reports' early tags are noisy).
+    Pass 1: tags whose keywords appear in the text are kept; their tickers become anchors (a ticker
+    seen in >= 2 text-checked findings of that tag). Pass 2: an unsupported tag survives only if the
+    finding names an anchor ticker for it."""
+    from collections import Counter, defaultdict
+    anchors: dict[str, Counter] = defaultdict(Counter)
+    tick_total: Counter = Counter()
+    ok: dict[str, set[str]] = {}
+    for m in h.mentions:
+        if m.source != "x-insight":
+            continue
+        ok[m.id] = {t for t in m.tags if t in s.context_tags or _kw_hit(t, m.text, s)}
+        tick_total.update(set(m.tickers))
+        for t in ok[m.id]:
+            if t not in s.context_tags:
+                anchors[t].update(set(m.tickers))
+    dropped = 0
+    for m in h.mentions:
+        if m.id not in ok:
+            continue
+        keep = []
+        for t in m.tags:
+            # anchor = ticker seen in >= 2 text-checked findings of this tag that make up >= 25% of
+            # all its findings (so NVDA, mentioned everywhere, can't vouch for every tag)
+            if t in ok[m.id] or any(anchors[t][x] >= 2 and anchors[t][x] >= 0.25 * tick_total[x]
+                                    for x in m.tickers if x not in s.index_like):
+                keep.append(t)
+            else:
+                dropped += 1
+        m.tags = keep
+    h.sources["x-tags dropped (unsupported by text)"] = dropped

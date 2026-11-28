@@ -28,7 +28,7 @@ from datetime import date, timedelta
 
 from .config import Settings
 from .models import Mention, Theme
-from .prices import Prices, corr, move_pct
+from .prices import Prices, corr, excess_move
 
 CONF = {"High": 1.0, "Medium": 0.6, "Low": 0.3}
 
@@ -41,8 +41,18 @@ def _decay(m: Mention, as_of: date, half: float) -> float:
     return 0.5 ** (max((as_of - m.day).days, 0) / half)
 
 
+def volume(mentions: list[Mention], s: Settings, as_of: date) -> tuple[int, int]:
+    """Theme-tagged findings in the recent and prior windows, for share-of-voice acceleration
+    (report length varies a lot, so raw counts would mostly measure report size)."""
+    w = s.windows
+    r0 = as_of - timedelta(days=w["recent_days"])
+    p0 = r0 - timedelta(days=w["prior_days"])
+    tagged = [m for m in mentions if m.source != "x-call" and any(t not in s.context_tags for t in m.tags)]
+    return (sum(1 for m in tagged if r0 < m.day <= as_of), sum(1 for m in tagged if p0 < m.day <= r0))
+
+
 def score_theme(t: Theme, s: Settings, as_of: date, cohorts: dict[str, str], cohort_size: int,
-                prices: Prices | None) -> Theme:
+                prices: Prices | None, vol: tuple[int, int] | None = None) -> Theme:
     w = s.windows
     win_start = as_of - timedelta(days=w["score_days"])
     ms = [m for m in t.mentions if m.day >= win_start]
@@ -79,9 +89,15 @@ def score_theme(t: Theme, s: Settings, as_of: date, cohorts: dict[str, str], coh
     prior = [m for m in t.mentions
              if as_of - timedelta(days=w["recent_days"] + w["prior_days"]) < m.day <= as_of - timedelta(days=w["recent_days"])]
     prior_rate = len(prior) / (w["prior_days"] / w["recent_days"])
-    ratio = (len(recent) + 1) / (prior_rate + 1)
+    if vol:
+        rs, ps = (len(recent) + 0.5) / (vol[0] + 1), (len(prior) + 0.5) / (vol[1] + 1)
+        ratio = rs / ps
+        notes["acceleration"] = (f"{len(recent)} mentions last {w['recent_days']}d ({rs:.0%} of findings) vs "
+                                 f"{len(prior)} in prior {w['prior_days']}d ({ps:.0%})")
+    else:
+        ratio = (len(recent) + 1) / (prior_rate + 1)
+        notes["acceleration"] = f"{len(recent)} mentions last {w['recent_days']}d vs {prior_rate:.1f}/wk before"
     sc["acceleration"] = _clamp((ratio - 0.5) / 2.5)
-    notes["acceleration"] = f"{len(recent)} mentions last {w['recent_days']}d vs {prior_rate:.1f}/wk before"
 
     # evidence mix (time-weighted)
     wts = [(m, _decay(m, as_of, half)) for m in ms]
@@ -102,14 +118,15 @@ def score_theme(t: Theme, s: Settings, as_of: date, cohorts: dict[str, str], coh
     if prices and t.first_order:
         bench = prices.closes(s.prices.get("benchmark", "SPY"))
         ai = prices.closes(s.prices.get("ai_basket_etf", "SMH"))
-        bm = move_pct(bench, as_of, s.prices.get("move_days", 63)) if bench else None
+        spans = []
         for tk in t.first_order:
-            ser = prices.closes(tk)
+            ser = prices.closes(s.price_symbols.get(tk, tk))
             if not ser:
                 continue
-            mv = move_pct(ser, as_of, s.prices.get("move_days", 63))
-            if mv is not None and bm is not None:
-                moves.append(mv - bm)
+            ex = excess_move(ser, bench, as_of, s.prices.get("move_days", 63)) if bench else None
+            if ex is not None:
+                moves.append(ex[0])
+                spans.append(ex[1])
             if ai:
                 c = corr(ser, ai, as_of, s.prices.get("corr_days", 60))
                 if c is not None:
@@ -117,7 +134,8 @@ def score_theme(t: Theme, s: Settings, as_of: date, cohorts: dict[str, str], coh
     if moves:
         px_crowd = _clamp(statistics.median(moves) / 60)
         sc["crowding"] = _clamp(max(px_crowd, talk_sat - 0.2))
-        notes["crowding"] = f"first-order median {statistics.median(moves):+.0f}% vs SPY (~3m); {len(srcs)}/{cohort_size} of cohort on it"
+        notes["crowding"] = (f"first-order median {statistics.median(moves):+.0f}% vs SPY over ~{int(statistics.median(spans))} sessions "
+                             f"({len(moves)}/{len(t.first_order)} names priced); {len(srcs)}/{cohort_size} of cohort on it")
     else:
         sc["crowding"] = _clamp(talk_sat - 0.2) if talk_sat > 0.2 else 0.0
         notes["crowding"] = f"no prices: talk only, {len(srcs)}/{cohort_size} of cohort on it"
@@ -126,7 +144,7 @@ def score_theme(t: Theme, s: Settings, as_of: date, cohorts: dict[str, str], coh
     # AI / semis correlation
     if corrs:
         sc["ai_correlation"] = _clamp(statistics.median(corrs))
-        notes["ai_correlation"] = f"median 60d corr to SMH {statistics.median(corrs):.2f} ({len(corrs)} names)"
+        notes["ai_correlation"] = f"median daily-return corr to SMH {statistics.median(corrs):.2f} ({len(corrs)}/{len(t.first_order)} names, up to 60 sessions)"
     elif t.first_order:
         share = sum(1 for x in t.first_order if x in s.ai_basket) / len(t.first_order)
         sc["ai_correlation"] = share
@@ -138,11 +156,18 @@ def score_theme(t: Theme, s: Settings, as_of: date, cohorts: dict[str, str], coh
 
     base = sum(s.weights[k] * sc[k] for k in s.weights)
     mult = (1 - s.penalties["crowding"] * sc["crowding"]) * (1 - s.penalties["ai_correlation"] * sc["ai_correlation"])
+    if not t.first_order:  # a narrative with no names to trade yet
+        mult *= 1 - s.penalties.get("untickered", 0.4)
+        t.flags.append("no tickers yet")
     t.scores, t.notes = sc, notes
     t.score = round(100 * base * mult, 1)
 
     if sc["ai_correlation"] < 0.4 and sc["crowding"] < 0.4 and t.first_order:
-        t.flags.append("off-basket")
+        t.flags.append("off-basket" if corrs else "off-basket (unpriced)")
+    early = [m for m in ms if m.early]
+    if early:
+        t.flags.append("under-the-radar")
+        notes["early"] = f"{len(early)} under-the-radar items (not yet in mainstream coverage when logged)"
     if len(srcs) == 1:
         t.flags.append("single source")
     if not any(m.verified in ("verified", "partly") for m in ms) and not any(m.kind == "action" for m in ms):
@@ -170,7 +195,11 @@ def kill(t: Theme, s: Settings, as_of: date, window_mentions: list[Mention]) -> 
     if last is None or (as_of - last).days > dead_days:
         fired.append(f"no mention since {last}")
     if t.theses and all(x.status == "broken" for x in t.theses):
-        fired.append("all linked theses broken")
+        # a broken thesis can be a bearish call that failed; only kill when the talk has also gone quiet
+        if last is None or (as_of - last).days > 14:
+            fired.append("all linked theses broken and no mention for 14 days")
+        else:
+            t.flags.append("linked thesis broken")
     resolved = [c for c in t.calls if c.status in ("stopped", "target_hit", "closed_by_author")]
     if len(resolved) >= 2 and sum(c.status == "stopped" for c in resolved) / len(resolved) > 0.5:
         fired.append("most resolved calls were stopped out")

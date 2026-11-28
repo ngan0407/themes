@@ -26,6 +26,12 @@ class Settings:
     ai_basket: set[str]
     index_like: set[str]
     second_order: dict[str, list[str]]
+    sections: list[str] = field(default_factory=list)
+    early_sections: list[str] = field(default_factory=list)
+    matrix_sections: list[str] = field(default_factory=list)
+    keywords: dict[str, list[str]] = field(default_factory=dict)
+    ticker_aliases: dict[str, str] = field(default_factory=dict)
+    price_symbols: dict[str, str] = field(default_factory=dict)
     group_of: dict[str, str] = field(default_factory=dict)  # handle(lower) -> independence group
 
     @property
@@ -65,6 +71,12 @@ def load_settings(root: Path | None = None, x_root: str | None = None) -> Settin
         ai_basket={t.upper() for t in uni.get("ai_basket", [])},
         index_like={t.upper() for t in uni.get("index_like", [])},
         second_order={k.lower(): [t.upper() for t in v] for k, v in uni.get("second_order", {}).items()},
+        sections=[x.lower() for x in tags.get("sections", [])],
+        early_sections=[x.lower() for x in tags.get("early_sections", [])],
+        matrix_sections=[x.lower() for x in tags.get("matrix_sections", [])],
+        ticker_aliases={k.upper(): v.upper() for k, v in uni.get("ticker_aliases", {}).items()},
+        price_symbols={k.upper(): v for k, v in uni.get("price_symbols", {}).items()},
+        keywords={k.lower(): [w.lower() for w in v] for k, v in tags.get("keywords", {}).items()},
     )
     st.group_of = {h.lower(): g for g, hs in groups.items() for h in hs}
     return st

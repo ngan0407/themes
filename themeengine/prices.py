@@ -87,6 +87,9 @@ def _upto(series, as_of: date):
     return [(d, c) for d, c in series if d <= a]
 
 
+MIN_SESSIONS = 20
+
+
 def move_pct(series, as_of: date, days: int) -> float | None:
     s = _upto(series or [], as_of)
     if len(s) < days + 1:
@@ -94,11 +97,22 @@ def move_pct(series, as_of: date, days: int) -> float | None:
     return (s[-1][1] / s[-1 - days][1] - 1) * 100
 
 
+def excess_move(series, bench, as_of: date, days: int) -> tuple[float, int] | None:
+    """Move minus benchmark move over the longest common window <= days (>= 20 sessions)."""
+    a, b = dict(_upto(series or [], as_of)), dict(_upto(bench or [], as_of))
+    common = sorted(set(a) & set(b))
+    n = min(days, len(common) - 1)
+    if n < MIN_SESSIONS:
+        return None
+    d0, d1 = common[-1 - n], common[-1]
+    return ((a[d1] / a[d0]) - (b[d1] / b[d0])) * 100, n
+
+
 def corr(a, b, as_of: date, days: int) -> float | None:
     """Pearson correlation of daily returns over the last `days` common sessions."""
     a, b = dict(_upto(a or [], as_of)), dict(_upto(b or [], as_of))
     common = sorted(set(a) & set(b))[-(days + 1):]
-    if len(common) < max(20, days // 2):
+    if len(common) < MIN_SESSIONS + 1:
         return None
     ra = [a[common[i]] / a[common[i - 1]] - 1 for i in range(1, len(common))]
     rb = [b[common[i]] / b[common[i - 1]] - 1 for i in range(1, len(common))]
