@@ -296,7 +296,10 @@ def map_company_tickers(events: list[dict], title_ticker: dict[str, str]) -> Non
         w = name_key(e["company"]).split()
         if not w:
             continue
-        e["ticker"] = (title_ticker.get(" ".join(w)) or by2.get(" ".join(w[:2])) or by1.get(w[0], ""))
+        # the one-word fallback (Boeing, Astronics) is skipped for small-business awards: those firms are
+        # rarely the listed company of the same first name (Sabre Systems LLC is not Sabre Corp)
+        one = "" if "small business" in (e.get("actor") or "") else by1.get(w[0], "")
+        e["ticker"] = (title_ticker.get(" ".join(w)) or by2.get(" ".join(w[:2])) or one)
 
 
 # ---------------------------------------------------------------- network (laptop only)
@@ -433,6 +436,7 @@ PRIME_TICKERS = {"rtx": "RTX", "raytheon": "RTX", "pratt whitney": "RTX", "lockh
 
 
 def import_contract_rows(s: Settings, batch: dict) -> int:
+    """Re-importing a batch refreshes ticker matches (same ids are replaced)."""
     """Compact war.gov rows read in the user's browser -> contract events (deduplicated)."""
     ev = []
     for day, co, amt, small, what in batch.get("rows", []):

@@ -101,6 +101,36 @@ def test_war_gov_real_formats():
     assert ev[5]["ticker"] == "ATRO"
 
 
+def test_radar_dedup_exclude_and_size(tmp_path):
+    from datetime import date
+    from themeengine.radar import build_radar
+    root = tmp_path / "themes"
+    shutil.copytree(ROOT / "config", root / "config")
+    s = load_settings(root=root, x_root=str(tmp_path / "noX"))
+    (s.data_dir / "sources").mkdir(parents=True)
+    (s.data_dir / "sources" / "company_tickers.json").write_text(json.dumps(
+        {"0": {"cik_str": 1, "ticker": "BIG", "title": "Big Co"}, "2000": {"cik_str": 2, "ticker": "SMOL", "title": "Smol Inc"}}))
+    ev = [
+        {"id": "a", "source": "openinsider", "kind": "insider_buy", "day": "2026-11-23", "ticker": "SMOL", "company": "Smol Inc",
+         "actor": "Doe Jane", "amount_usd": 1_000_000, "text": "x", "url": ""},
+        {"id": "b", "source": "openinsider", "kind": "insider_buy", "day": "2026-11-23", "ticker": "SMOL", "company": "Smol Inc",
+         "actor": "2 insiders", "amount_usd": 1_000_000, "text": "same trade, cluster page", "url": ""},
+        {"id": "c", "source": "openinsider", "kind": "insider_buy", "day": "2026-11-23", "ticker": "BIG", "company": "Big Co",
+         "actor": "Roe", "amount_usd": 1_000_000, "text": "x", "url": ""},
+        {"id": "d", "source": "openinsider", "kind": "insider_buy", "day": "2026-11-23", "ticker": "FNDX", "company": "Mexico Fund Inc",
+         "actor": "Roe", "amount_usd": 1_000_000, "text": "x", "url": ""},
+    ]
+    store_events(s, ev)
+    r = build_radar(s, date(2026, 11, 28))
+    assert r["SMOL"].kinds["insider_buy"] == 1             # overlapping pages counted once
+    assert "FNDX" not in r                                   # funds excluded
+    assert r["SMOL"].score > r["BIG"].score                  # small caps weigh more
+    ev2 = [{"id": "w", "source": "war.gov", "kind": "contract", "day": "2026-11-23", "ticker": "", "company": "Sabre Systems LLC",
+            "actor": "Department of War (small business)", "amount_usd": 9e7, "text": "", "url": ""}]
+    map_company_tickers(ev2, {name_key("Sabre Corp"): "SABR"})
+    assert ev2[0]["ticker"] == ""
+
+
 def test_war_gov():
     idx = parse_war_gov_index(WAR_INDEX)
     assert idx == [("2026-11-27", "https://www.war.gov/News/Contracts/Contract/Article/4300001/"),

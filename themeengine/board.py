@@ -29,6 +29,7 @@ class Board:
     prev_score: dict[str, float | None]
     compared_to: str
     meta: dict = field(default_factory=dict)
+    radar: dict = field(default_factory=dict)
 
 
 def compute(h: Harvest, s: Settings, as_of: date, prices: Prices | None) -> tuple[list[Theme], dict]:
@@ -93,9 +94,13 @@ def build_board(h: Harvest, s: Settings, as_of: date, prices: Prices | None = No
         else:
             status[t.key] = "steady"
     themes.sort(key=lambda t: (STATUS_ORDER.index(status[t.key]) == 4, -t.score))
+    from .radar import attach, build_radar
+    radar = build_radar(s, as_of)
+    attach(themes, radar)
     meta["dropped_since_compare"] = sorted(k for k in prev_scores if k not in {t.key for t in themes}
                                            and not any(k in t.tags for t in themes))
-    return Board(as_of=as_of, themes=themes, status=status, prev_score=prev_score, compared_to=compared_to, meta=meta)
+    return Board(as_of=as_of, themes=themes, status=status, prev_score=prev_score, compared_to=compared_to, meta=meta,
+                 radar=radar)
 
 
 def board_json(b: Board) -> dict:
@@ -115,6 +120,9 @@ def board_json(b: Board) -> dict:
                        "horizon": c.horizon, "status": c.status, "stop": c.stop, "url": c.url} for c in t.calls],
             "evidence": [ev(m) for m in sorted(t.mentions, key=lambda m: m.day, reverse=True)],
         } for t in b.themes],
+        "radar": [{"ticker": r.ticker, "company": r.company, "score": r.score, "size_rank": r.size_rank, "kinds": r.kinds,
+                   "themes": r.themes, "red_flag": r.red_flag, "lines": r.lines}
+                  for r in sorted(b.radar.values(), key=lambda r: -abs(r.score))],
     }
 
 

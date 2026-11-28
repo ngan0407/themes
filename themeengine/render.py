@@ -35,11 +35,13 @@ def _delta(b: Board, key: str, score: float) -> str:
 def to_markdown(b: Board, max_evidence: int = 6) -> str:
     out = [f"# Theme board {b.as_of}", "",
            f"Compared to: {b.compared_to}. Themes: {len(b.themes)}. Independent cohort size: {b.meta.get('cohort_size')}.", ""]
-    out += ["| Status | Theme | Score | Δ | Direction | First-order | Flags |", "|---|---|---|---|---|---|---|"]
+    out += ["| Status | Theme | Score | Δ | Smart money | Crowding | Direction | First-order | Flags |",
+            "|---|---|---|---|---|---|---|---|---|"]
     for t in sorted(b.themes, key=lambda t: not t.first_order):
         st = b.status[t.key]
         out.append(f"| {ICON[st]} {st} | **{t.key}**{(' (+' + ', '.join(t.tags[1:]) + ')') if len(t.tags) > 1 else ''} "
-                   f"| {t.score:.1f} | {_delta(b, t.key, t.score)} | {t.direction} | {', '.join(t.first_order) or '-'} "
+                   f"| {t.score:.1f} | {_delta(b, t.key, t.score)} | {t.scores.get('smart_money', 0):.2f} "
+                   f"| {t.scores.get('crowding', 0):.2f} | {t.direction} | {', '.join(t.first_order) or '-'} "
                    f"| {', '.join(t.flags) or '-'} |")
     for t in b.themes:
         st = b.status[t.key]
@@ -60,6 +62,17 @@ def to_markdown(b: Board, max_evidence: int = 6) -> str:
         out.append("- Evidence (newest first):")
         for m in sorted(t.mentions, key=lambda m: m.day, reverse=True)[:max_evidence]:
             out.append(f"  - {m.day} {who(m)} [{m.kind}, {m.verified}] {m.text}")
+    pos = [r for r in sorted(b.radar.values(), key=lambda r: -r.score)
+           if r.score > 0 and (r.size_rank is None or r.size_rank >= 500)][:20]
+    neg = [r for r in b.radar.values() if r.red_flag]
+    if pos or neg:
+        out += ["", "## Smart-money radar (official records, last 14 days)", "",
+                "| Ticker | Company | Score | Size rank | Records | In theme |", "|---|---|---|---|---|---|"]
+        for r in pos:
+            out.append(f"| {r.ticker} | {r.company[:40]} | {r.score:.2f} | {r.size_rank if r.size_rank is not None else '-'} "
+                       f"| {', '.join(k.replace('_', ' ') + ' ' + str(n) for k, n in r.kinds.items())} | {', '.join(r.themes) or '—'} |")
+        if neg:
+            out += ["", "Red flags (restatement filings): " + ", ".join(f"{r.ticker} ({r.company[:30]})" for r in neg)]
     if b.meta.get("context_tags"):
         out += ["", "Market-context tags set aside: " + ", ".join(f"{t} ({n})" for t, n in b.meta["context_tags"])]
     if b.meta.get("dropped_since_compare"):
@@ -121,7 +134,9 @@ def to_html(b: Board, max_evidence: int = 25) -> str:
         (rows if t.first_order else nrows).append(f'<tr><td class="st {st}"><span class="dot"></span>{ICON[st]} {st}</td>'
                     f'<td><a href="#t-{_e(t.key)}"><b>{_e(t.key)}</b></a>'
                     f'{("<br><small>+ " + _e(", ".join(t.tags[1:])) + "</small>") if len(t.tags) > 1 else ""}</td>'
-                    f'<td class="num">{t.score:.1f}</td><td class="num {dcls}">{d}</td><td>{_e(t.direction)}</td>'
+                    f'<td class="num">{t.score:.1f}</td><td class="num {dcls}">{d}</td>'
+                    f'<td class="num">{t.scores.get("smart_money", 0):.2f}</td><td class="num">{t.scores.get("crowding", 0):.2f}</td>'
+                    f'<td>{_e(t.direction)}</td>'
                     f'<td>{tick}</td><td>{flags}</td></tr>')
         note_for = {"breadth": t.notes.get("breadth", ""), "conviction": t.notes.get("conviction", ""),
                     "acceleration": t.notes.get("acceleration", ""), "expert": "share of evidence from expert cohorts",
@@ -129,6 +144,7 @@ def to_html(b: Board, max_evidence: int = 25) -> str:
                     "ai_correlation": t.notes.get("ai_correlation", "")}
         meters = "".join(_meter(lab, t.scores[k], note_for[k]) for k, lab in COMPONENTS)
         meters += "".join(_meter(lab, t.scores[k], note_for[k], pen=True) for k, lab in PENALTIES)
+        meters += _meter("Smart money", max(t.scores.get("smart_money", 0), 0), t.notes.get("smart_money", "no records on these tickers"))
         notes = "".join(f"<li><b>{_e(k)}:</b> {_e(v)}</li>" for k, v in t.notes.items())
         tk = (f"<li><b>First-order:</b> {', '.join(map(_e, t.first_order)) or '–'} · <b>Second-order:</b> "
               f"{', '.join(map(_e, t.second_order)) or '– (add in config/universe.json)'} · <b>Also mentioned:</b> "
@@ -153,17 +169,35 @@ def to_html(b: Board, max_evidence: int = 25) -> str:
             f'{f"<details><summary>Calls ({len(t.calls)})</summary><ul>{calls}</ul></details>" if calls else ""}'
             f'<details><summary>Kill criteria</summary><ul>{kills}</ul></details>'
             f'<details><summary>Evidence ledger ({len(t.mentions)})</summary><ul>{ev}</ul></details></section>')
+    rad = sorted([r for r in b.radar.values() if r.score > 0 and (r.size_rank is None or r.size_rank >= 500)],
+                 key=lambda r: -r.score)[:20]
+    flags = [r for r in b.radar.values() if r.red_flag]
+    radar_html = ""
+    if rad or flags:
+        rr = "".join(
+            f'<tr><td><b>{_e(r.ticker)}</b><br><small>{_e(r.company[:40])}</small></td><td class="num">{r.score:.2f}</td>'
+            f'<td class="num">{r.size_rank if r.size_rank is not None else "–"}</td>'
+            f'<td>{_e(", ".join(k.replace("_", " ") + " " + str(n) for k, n in r.kinds.items()))}</td>'
+            f'<td>{_e(", ".join(r.themes)) or "–"}</td><td><small>{"<br>".join(_e(x) for x in r.lines[-3:])}</small></td></tr>'
+            for r in rad)
+        fl = ", ".join(f"<b>{_e(r.ticker)}</b> {_e(r.company[:30])}" for r in flags)
+        radar_html = (f"<h2>Smart-money radar · official records, last 14 days</h2><p class=sub>Insider open-market buys, "
+                      f"13D stakes and contract wins, weighted to small caps (SEC size rank; the 500 largest companies are left off this "
+                      f"list but still count toward theme scores). Names outside every theme are "
+                      f"candidates nobody in the cohort is discussing yet.</p><table><thead><tr><th>Ticker</th><th>Score</th>"
+                      f"<th>Size rank</th><th>Records</th><th>In theme</th><th>Latest</th></tr></thead><tbody>{rr}</tbody></table>"
+                      + (f"<p><b>Red flags</b> (restatement filings): {fl}</p>" if fl else ""))
     ctx = ", ".join(f"{_e(t)} ({n})" for t, n in b.meta.get("context_tags", []))
     dropped = ", ".join(map(_e, b.meta.get("dropped_since_compare", [])))
     return (f"<!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             f"<title>Theme board {b.as_of}</title><style>{CSS}</style></head><body><main>"
             f"<h1>Theme board · {b.as_of}</h1><p class=sub>Compared to {_e(b.compared_to)} · {len(b.themes)} themes · "
             f"independent cohort {b.meta.get('cohort_size')} · <b>Private: contains subscriber content.</b></p>"
-            f"<table><thead><tr><th>Status</th><th>Theme</th><th>Score</th><th>Δ</th><th>Direction</th><th>First-order</th>"
+            f"<table><thead><tr><th>Status</th><th>Theme</th><th>Score</th><th>Δ</th><th>Smart $</th><th>Crowd</th><th>Direction</th><th>First-order</th>"
             f"<th>Flags</th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
             + (f"<h2>Narratives without tickers yet</h2><table><thead><tr><th>Status</th><th>Theme</th><th>Score</th><th>Δ</th>"
                f"<th>Direction</th><th>First-order</th><th>Flags</th></tr></thead><tbody>{''.join(nrows)}</tbody></table>" if nrows else "")
-            + f"{''.join(cards)}"
+            + radar_html + f"{''.join(cards)}"
             f"<p class=foot>Score = 100 × weighted(breadth, conviction, acceleration, expert, data/action) × (1 − 0.35·crowding) × "
             f"(1 − 0.40·AI/semis correlation). <b>off-basket</b> = low AI/semis correlation and low crowding. "
             f"Market-context tags set aside: {ctx or '–'}.{(' Dropped off since comparison: ' + dropped + '.') if dropped else ''}</p>"

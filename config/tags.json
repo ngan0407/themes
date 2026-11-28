@@ -258,7 +258,13 @@
    "blacklist",
    "export license",
    "export ban",
-   "foreign direct product"
+   "foreign direct product",
+   "export curb",
+   "export restriction",
+   "export rule",
+   "export regime",
+   "chip ban",
+   "chip export"
   ],
   "open-source": [
    "open-source",
