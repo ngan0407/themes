@@ -42,7 +42,9 @@ def build_themes(h: Harvest, s: Settings, as_of: date) -> tuple[list[Theme], dic
             else:
                 tag_ms[t].append(m)
 
-    cands = {t: ms for t, ms in tag_ms.items() if len(ms) >= th["min_mentions"]}
+    # a theme needs people talking about it; official records confirm themes but never create them
+    cands = {t: ms for t, ms in tag_ms.items()
+             if sum(1 for m in ms if m.source != "records") >= th["min_mentions"]}
     # fold small tags into bigger ones they mostly co-occur with
     parent = {t: t for t in cands}
     ids = {t: {m.id for m in ms} for t, ms in cands.items()}

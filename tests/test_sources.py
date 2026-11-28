@@ -76,6 +76,31 @@ def test_efts_402():
     assert ev[0]["url"].startswith("https://www.sec.gov/Archives/edgar/data/1084752/000149315226054000")
 
 
+REAL_WAR = """NAVY
+Rolls-Royce Corp., Indianapolis, Indiana, is awarded an $88,005,612 modification (P00007) to a previously awarded contract.
+Defense Logistics Agency
+Valneva USA Inc.,* Bethesda, Maryland, has been awarded a maximum $75,386,573 firm-fixed-price contract for the Japanese Encephalitis Virus Vaccine.
+Amentum Services Inc., Chantilly, Virginia was awarded a $34,407,938 modification (P00120) to contract W58RGZ-25-C-0003.
+Boeing Defense, Space & Security, a division of The Boeing Co., Seattle, Washington, has been awarded a $2,819,046,560 modification.
+Amentum Technology Inc., Tullahoma, Tennessee, has been awarded a cost-plus-fixed-fee $68,276,868 task order for the 21st Communication Squadron.
+Greenfield International Corp.,* Woodbridge, Virginia (W912QR-27-D-A002); Crico Enterprise LLC,* Louisville, Kentucky (W912QR-27-D-A001), will compete for each order of the $20,000,000 firm-fixed-price contract.
+CORRECTION: The $16,100,000,000 contract announced on Nov. 20, 2026, to fifty-eight awardees was erroneously published.
+Astronics Test Systems Inc., Irvine, California, has been awarded a $10,659,652 firm-fixed-price, requirements contract.
+"""
+
+
+def test_war_gov_real_formats():
+    ev = parse_war_gov_day(REAL_WAR, "2026-11-27", "u", 7_500_000)
+    cos = [e["company"] for e in ev]
+    assert cos == ["Rolls-Royce Corp.", "Valneva USA Inc.", "Amentum Services Inc.",
+                   "Boeing Defense, Space & Security, a division of The Boeing Co.", "Amentum Technology Inc.",
+                   "Astronics Test Systems Inc."]
+    assert ev[1]["amount_usd"] == 75_386_573 and "small business" in ev[1]["actor"]
+    titles = {name_key("Astronics Corp"): "ATRO", name_key("Rolls Royce Holdings plc"): "RYCEY"}
+    map_company_tickers(ev, titles)
+    assert ev[5]["ticker"] == "ATRO"
+
+
 def test_war_gov():
     idx = parse_war_gov_index(WAR_INDEX)
     assert idx == [("2026-11-27", "https://www.war.gov/News/Contracts/Contract/Article/4300001/"),
@@ -85,6 +110,21 @@ def test_war_gov():
     assert ev[0]["amount_usd"] == 48_200_000 and ev[1]["amount_usd"] == 1_050_000_000
     map_company_tickers(ev, {name_key("Kratos Unmanned Aerial Systems Inc."): "KTOS"})
     assert ev[0]["ticker"] == "KTOS"
+
+
+def test_war_gov_rss_and_local(tmp_path):
+    from themeengine.sources import parse_local_war_gov, parse_war_gov_rss
+    rss = "<rss><channel><item><title>Contracts for Nov. 27, 2026</title><link>https://www.war.gov/x/4300001/</link></item></channel></rss>"
+    assert parse_war_gov_rss(rss) == [("2026-11-27", "https://www.war.gov/x/4300001/")]
+    root = tmp_path / "themes"
+    shutil.copytree(ROOT / "config", root / "config")
+    s = load_settings(root=root, x_root=str(tmp_path / "noX"))
+    d = s.data_dir / "sources" / "raw" / "wargov"
+    d.mkdir(parents=True)
+    (d / "2026-11-27.txt").write_text(WAR_DAY.replace("<p>", "\n").replace("</p>", "\n"), encoding="utf-8")
+    from datetime import date
+    ev = parse_local_war_gov(s, date(2026, 11, 20), 7_500_000)
+    assert len(ev) == 2 and ev[0]["day"] == "2026-11-27"
 
 
 def test_federal_register():
@@ -103,4 +143,10 @@ def test_records_become_evidence(tmp_path):
     assert len(rec) == 2 and all(m.kind == "action" and m.verified == "verified" for m in rec)
     pol = next(m for m in rec if m.direction == "policy")
     assert "tariffs" in pol.tags
+    ins = next(m for m in rec if m.direction == "insider_buy")
+    assert ins.tags == []          # no X data: COHR has no usual theme yet, and "Dir"/"CEO" text never tags
+    from datetime import date
+    from themeengine.cluster import build_themes
+    themes, _ = build_themes(h, s, date(2026, 11, 28))
+    assert themes == []            # records alone never create a theme
     assert s.source_id(rec[0].handle).startswith("records:")

@@ -22,6 +22,10 @@ Everything is read-only towards X, Discord and the X consensus system.
    - forum channels (ticker-threads): open the forum, list posts with new activity, read each thread the same way
    - export: `__TE.exportParts()`, then `__TE.show(k)` + get_page_text per part (saved to a file),
      reassemble into `data/discord/inbox/<stamp>_<server>.json`
+3b. **war.gov contracts** (the site blocks scripts, so read in the user's Chrome, read-only): open
+   https://www.war.gov/News/Contracts/, fetch the last week's "Contracts for <date>" pages from that tab, extract award
+   rows in-page (same pattern as `AWARD_RE` in `themeengine/sources.py`) as `[day, company, amount_usd, small, what]`,
+   save to `data/sources/inbox/<date>_wargov.json`, then `python run.py import-contracts <file>`.
 4. **Import**: `python run.py discord-import data/discord/inbox/<file>.json` → must print `no gaps`.
    If it lists gaps, re-read those channels from their cursor and import again.
 5. **Board**: `python run.py board --x-root <staged X folder>` (laptop users: add `--fetch-prices`).

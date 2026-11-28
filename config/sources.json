@@ -1,19 +1,49 @@
 {
-  "note": "v2 direct sources (all free, no API keys). Run on the laptop: python run.py pull. SEC EDGAR's fair-access rule asks for a contact in the User-Agent; sec_contact_email can be filled in any time (kept out of chats; config only). days_back: how far each pull looks back; reruns are deduplicated.",
+  "note": "v2 direct sources (all free, no API keys). Run on the laptop: python run.py pull. SEC EDGAR's fair-access rule asks for a contact in the User-Agent; sec_contact_email can be filled in any time (kept out of chats; config only). days_back: how far each pull looks back; reruns are deduplicated. www.sec.gov rejects requests without an email in the User-Agent (403): 13D filings and the SEC ticker map need sec_contact_email. war.gov blocks scripted page downloads; its contract pages are read in the user's own Chrome during the theme-board run.",
   "sec_contact_name": "ThemeEngine research",
   "sec_contact_email": "",
   "days_back": 7,
   "openinsider": {
     "enabled": true,
-    "pages": ["http://openinsider.com/latest-cluster-buys", "http://openinsider.com/insider-purchases-25k"],
+    "pages": [
+      "http://openinsider.com/latest-cluster-buys",
+      "http://openinsider.com/insider-purchases-25k"
+    ],
     "min_value_usd": 100000
   },
-  "sec_13d": {"enabled": true, "forms": ["SCHEDULE 13D", "SCHEDULE 13D/A", "SC 13D", "SC 13D/A"], "count": 100},
-  "sec_402": {"enabled": true},
-  "war_gov": {"enabled": true, "index": "https://www.war.gov/News/Contracts/", "min_usd": 7500000},
+  "sec_13d": {
+    "enabled": true,
+    "forms": [
+      "SCHEDULE 13D",
+      "SCHEDULE 13D/A",
+      "SC 13D",
+      "SC 13D/A"
+    ],
+    "count": 100
+  },
+  "sec_402": {
+    "enabled": true
+  },
+  "war_gov": {
+    "enabled": true,
+    "index": "https://www.war.gov/News/Contracts/",
+    "min_usd": 7500000,
+    "rss": "https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=10"
+  },
   "federal_register": {
     "enabled": true,
-    "agencies": ["trade-representative-office-of-united-states", "industry-and-security-bureau", "international-trade-administration"],
-    "terms": ["tariff", "entity list", "export control", "section 301", "section 232", "antidumping"]
+    "agencies": [
+      "trade-representative-office-of-united-states",
+      "industry-and-security-bureau",
+      "international-trade-administration"
+    ],
+    "terms": [
+      "tariff",
+      "entity list",
+      "export control",
+      "section 301",
+      "section 232",
+      "antidumping"
+    ]
   }
 }

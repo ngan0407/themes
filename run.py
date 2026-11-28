@@ -34,6 +34,8 @@ def main(argv: list[str] | None = None) -> int:
     di.add_argument("batch", nargs="+", help="reader batch JSON file(s)")
     dc = sub.add_parser("discord-cursors")
     sub.add_parser("pull", help="download free public records (SEC, OpenInsider, war.gov, Federal Register)")
+    ie = sub.add_parser("import-contracts", help="war.gov rows read in the browser (data/sources/inbox/*_wargov.json)")
+    ie.add_argument("batch")
     d = sub.add_parser("doctor")
     d.add_argument("--x-root")
     a = ap.parse_args(argv)
@@ -46,6 +48,10 @@ def main(argv: list[str] | None = None) -> int:
             gaps = [k for k, v in rep.items() if v.get("gap")]
             print(f"{f}: " + ", ".join(f"{k} +{v.get('new', 0)}" for k, v in rep.items() if v.get("read")))
             print("GAPS (re-read from cursor): " + ", ".join(gaps) if gaps else "no gaps")
+        return 0
+    if a.cmd == "import-contracts":
+        from themeengine.sources import import_contract_rows
+        print(f"{import_contract_rows(s, json.loads(Path(a.batch).read_text(encoding='utf-8')))} new contract events")
         return 0
     if a.cmd == "pull":
         from themeengine.sources import pull

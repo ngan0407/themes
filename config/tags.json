@@ -253,10 +253,12 @@
    "tariff"
   ],
   "export-controls": [
-   "export",
+   "export control",
    "entity list",
    "blacklist",
-   "license"
+   "export license",
+   "export ban",
+   "foreign direct product"
   ],
   "open-source": [
    "open-source",

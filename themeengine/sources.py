@@ -187,9 +187,13 @@ def parse_efts_hits(js: dict, cik_ticker: dict[str, str], kind: str, label: str)
     return out
 
 
+# real formats (war.gov, Nov 2026): "Carahsoft Technology Corp., Reston, Virginia, was awarded a $413,793,192 ...",
+# "Rolls-Royce Corp., Indianapolis, Indiana, is awarded an $88,005,612 modification", "Valneva USA Inc.,* Bethesda,
+# Maryland, has been awarded a maximum $75,386,573", "Amentum Services Inc., Chantilly, Virginia was awarded a ..."
 AWARD_RE = re.compile(
-    r"(?P<co>[A-Z][\w&.,' \-]{2,120}?),\s+(?P<loc>[A-Z][\w .'\-]+,\s+[A-Z][\w .'\-]+)[,\s]+(?:has been|was|were|is being|are being)\s+"
-    r"(?:awarded|issued|given)\s+(?:a|an)?\s*(?:\w+[- ]){0,6}?\$(?P<amt>[\d,]+(?:\.\d+)?)", re.S)
+    r"^(?P<co>[A-Z][\w&.,'’ \-]{1,160}?),\*?\s+(?P<loc>[A-Z][\w .'’\-]+,\s+[A-Z][\w .'’\-]+?)[,\s]+"
+    r"(?:has been|have been|was|were|is being|are being|is|are)\s+(?:awarded|issued)\s+(?:a|an)?\s*"
+    r"(?:[\w]+[- ]){0,6}?\$(?P<amt>[\d,]+(?:\.\d+)?)", re.S)
 
 
 def parse_war_gov_day(page: str, day: str, url: str, min_usd: float) -> list[dict]:
@@ -204,9 +208,10 @@ def parse_war_gov_day(page: str, day: str, url: str, min_usd: float) -> list[dic
         amt = _money(m.group("amt"))
         if amt is None or amt < min_usd:
             continue
-        co = re.sub(r"^(?:and\s+)", "", m.group("co").strip())
+        co = re.sub(r"^(?:and\s+)", "", m.group("co").strip()).rstrip(",*")
+        small = bool(re.search(re.escape(co) + r",\*", para))
         out.append({"id": _id("war", day, co, amt), "source": "war.gov", "kind": "contract", "day": day, "ticker": "",
-                    "company": co, "actor": "Department of War", "amount_usd": amt,
+                    "company": co, "actor": "Department of War" + (" (small business)" if small else ""), "amount_usd": amt,
                     "text": " ".join(para.split())[:600], "url": url})
     return out
 
@@ -223,6 +228,33 @@ def parse_war_gov_index(page: str) -> list[tuple[str, str]]:
             except ValueError:
                 continue
         out.append((d.isoformat(), href if href.startswith("http") else "https://www.war.gov" + href))
+    return out
+
+
+def parse_war_gov_rss(xml: str) -> list[tuple[str, str]]:
+    """war.gov contracts RSS: <item><title>Contracts for Nov. 27, 2026</title><link>...</link>."""
+    out = []
+    for item in re.findall(r"<item>(.*?)</item>", xml or "", re.S):
+        t, l = _tag(item, "title"), _tag(item, "link")
+        m = re.search(r"Contracts? [Ff]or ([A-Za-z]+\.? \d{1,2}, \d{4})", t)
+        if m and l:
+            for fmt in ("%B %d, %Y", "%b %d, %Y"):
+                try:
+                    out.append((datetime.strptime(m.group(1).replace(".", ""), fmt).date().isoformat(), l))
+                    break
+                except ValueError:
+                    continue
+    return out
+
+
+def parse_local_war_gov(s: Settings, since: date, min_usd: float) -> list[dict]:
+    """Contract pages saved from the user's own browser: data/sources/raw/wargov/<YYYY-MM-DD>.txt or .html."""
+    out = []
+    d = s.data_dir / "sources" / "raw" / "wargov"
+    for p in (sorted(d.glob("????-??-??.*")) if d.is_dir() else []):
+        if p.stem >= since.isoformat() and p.suffix in (".txt", ".html"):
+            out += parse_war_gov_day(p.read_text(encoding="utf-8", errors="replace"), p.stem,
+                                     "https://www.war.gov/News/Contracts/", min_usd)
     return out
 
 
@@ -248,10 +280,23 @@ def name_key(s: str) -> str:
 
 
 def map_company_tickers(events: list[dict], title_ticker: dict[str, str]) -> None:
-    """Fill missing tickers by exact normalized company-name match against SEC company_tickers.json."""
+    """Fill missing tickers from SEC company_tickers.json: exact normalized name, else the same first two words
+    (contractor names are often subsidiaries: 'Astronics Test Systems Inc.' -> 'Astronics Corp')."""
+    by2: dict[str, str] = {}
+    by1: dict[str, str] = {}   # SEC names that are a single distinctive word (Boeing, Amentum, Astronics)
+    for k, v in title_ticker.items():
+        w = k.split()
+        if len(w) >= 2:
+            by2.setdefault(" ".join(w[:2]), v)
+        elif w and len(w[0]) >= 5:
+            by1.setdefault(w[0], v)
     for e in events:
-        if not e.get("ticker") and e.get("company"):
-            e["ticker"] = title_ticker.get(name_key(e["company"]), "")
+        if e.get("ticker") or not e.get("company"):
+            continue
+        w = name_key(e["company"]).split()
+        if not w:
+            continue
+        e["ticker"] = (title_ticker.get(" ".join(w)) or by2.get(" ".join(w[:2])) or by1.get(w[0], ""))
 
 
 # ---------------------------------------------------------------- network (laptop only)
@@ -303,13 +348,16 @@ def pull(s: Settings, today: date | None = None) -> dict:
     stamp = today.isoformat()
     events: list[dict] = []
     report: dict[str, str] = {}
-    if not (cfg.get("sec_contact_email") or "").strip():
-        report["note"] = "sec_contact_email is empty in config/sources.json; SEC may throttle anonymous-looking requests"
-    try:
-        cik_t, title_t = f.sec_maps()
-    except Exception as exc:
-        cik_t, title_t = {}, {}
-        report["sec ticker map"] = f"failed: {exc}"
+    has_email = "@" in (cfg.get("sec_contact_email") or "")
+    cik_t, title_t = {}, {}
+    if has_email:
+        try:
+            cik_t, title_t = f.sec_maps()
+        except Exception as exc:
+            report["sec ticker map"] = f"failed: {exc}"
+    else:
+        report["sec"] = ("www.sec.gov requires an email in config/sources.json (sec_contact_email); 13D filings and the "
+                         "ticker map skipped. The 8-K full-text search still runs.")
 
     def run(name, fn):
         try:
@@ -325,7 +373,7 @@ def pull(s: Settings, today: date | None = None) -> dict:
                                     for e in parse_openinsider(f.get(u, save=f"openinsider/{stamp}_{i}.html"), oi.get("min_value_usd", 0))
                                     if e["day"] >= since.isoformat()])
     sd = cfg.get("sec_13d", {})
-    if sd.get("enabled"):
+    if sd.get("enabled") and has_email:
         def _13d():
             ev = []
             for form in sd.get("forms", []):
@@ -343,11 +391,22 @@ def pull(s: Settings, today: date | None = None) -> dict:
     wg = cfg.get("war_gov", {})
     if wg.get("enabled"):
         def _war():
-            idx = parse_war_gov_index(f.get(wg["index"], save=f"wargov/{stamp}_index.html"))
-            ev = []
+            ev = parse_local_war_gov(s, since, wg.get("min_usd", 7.5e6))  # pages saved from the user's browser
+            idx = []
+            try:  # public RSS feed (meant for feed readers); the site blocks scripted page downloads
+                idx = parse_war_gov_rss(f.get(wg["rss"], save=f"wargov/{stamp}_rss.xml")) if wg.get("rss") else []
+            except Exception as exc:
+                report["war.gov note"] = (f"RSS unavailable ({exc}); contract pages are read in the user's Chrome during "
+                                          "the theme-board run and saved to data/sources/raw/wargov/")
+            have = {e["day"] for e in ev}
             for d, u in idx:
-                if d >= since.isoformat():
-                    ev += parse_war_gov_day(f.get(u, save=f"wargov/{d}.html"), d, u, wg.get("min_usd", 7.5e6))
+                if d >= since.isoformat() and d not in have:
+                    try:
+                        ev += parse_war_gov_day(f.get(u, save=f"wargov/{d}.html"), d, u, wg.get("min_usd", 7.5e6))
+                    except Exception as exc:
+                        report["war.gov note"] = (f"contract pages blocked for scripts ({exc}); read them in Chrome during "
+                                                  "the theme-board run")
+                        break
             map_company_tickers(ev, title_t)
             return ev
         run("war.gov contracts", _war)
@@ -363,6 +422,36 @@ def pull(s: Settings, today: date | None = None) -> dict:
     new = store_events(s, events)
     report["stored"] = f"{new} new of {len(events)} pulled"
     return report
+
+
+# rough SEC-name map for big primes (subsidiary names rarely match SEC titles); extend freely
+PRIME_TICKERS = {"rtx": "RTX", "raytheon": "RTX", "pratt whitney": "RTX", "lockheed martin": "LMT", "boeing": "BA",
+                 "northrop grumman": "NOC", "general dynamics": "GD", "huntington ingalls": "HII", "l3 technologies": "LHX",
+                 "l3harris": "LHX", "bae systems": "BAESY", "kbr": "KBR", "amentum": "AMTM", "parsons": "PSN",
+                 "leidos": "LDOS", "saic": "SAIC", "science application": "SAIC", "dell": "DELL", "sikorsky": "LMT",
+                 "rolls royce": "RYCEY", "drs": "DRS", "valneva": "VALN", "astronics": "ATRO", "carahsoft": ""}
+
+
+def import_contract_rows(s: Settings, batch: dict) -> int:
+    """Compact war.gov rows read in the user's browser -> contract events (deduplicated)."""
+    ev = []
+    for day, co, amt, small, what in batch.get("rows", []):
+        k = name_key(co)
+        tk = next((v for p, v in PRIME_TICKERS.items() if k.startswith(p)), "")
+        ev.append({"id": _id("war", day, co, float(amt)), "source": "war.gov", "kind": "contract", "day": day, "ticker": tk,
+                   "company": co, "actor": "Department of War" + (" (small business)" if small else ""),
+                   "amount_usd": float(amt), "text": f"{co} awarded ${amt / 1e6:,.1f}m DoW contract" + (f" for {what}" if what else ""),
+                   "url": "https://www.war.gov/News/Contracts/"})
+    try:  # exact / first-words SEC name match if the ticker map has been downloaded
+        p = s.data_dir / "sources" / "company_tickers.json"
+        d = json.loads(p.read_text(encoding="utf-8"))
+        title_t = {}
+        for v in d.values():
+            title_t.setdefault(name_key(v["title"]), v["ticker"])
+        map_company_tickers(ev, title_t)
+    except (OSError, ValueError):
+        pass
+    return store_events(s, ev)
 
 
 def store_events(s: Settings, events: list[dict]) -> int:

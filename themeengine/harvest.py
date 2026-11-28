@@ -220,6 +220,9 @@ def harvest(s: Settings) -> Harvest:
     return h
 
 
+POLICY_TAGS = ("tariffs", "export-controls", "china")
+
+
 def tag_records(h: Harvest, s: Settings) -> None:
     """v2: official records pulled by `run.py pull` (data/sources/events.jsonl) -> verified action evidence."""
     from collections import Counter
@@ -238,7 +241,11 @@ def tag_records(h: Harvest, s: Settings) -> None:
             continue
         tk = s.ticker_aliases.get((e.get("ticker") or "").upper(), (e.get("ticker") or "").upper())
         tickers = [tk] if tk else []
-        tags = {t for t in vocab if _kw_hit(t, e.get("text", ""), s)}
+        # formal filing language matches keywords loosely ("CEO", "Bureau of Industry and Security", "original
+        # equipment manufacturer"), so records join themes through their ticker's usual theme; only trade-policy
+        # notices are keyword-tagged, and only into the policy themes
+        tags = ({t for t in POLICY_TAGS if t in vocab and _kw_hit(t, e.get("text", ""), s)}
+                if e.get("kind") == "policy" else set())
         for x in tickers:
             tags.update(tmap.get(x, []))
         h.mentions.append(Mention(
