@@ -30,11 +30,26 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--x-root")
     b.add_argument("--fetch-prices", action="store_true")
     b.add_argument("--no-prices", action="store_true")
+    di = sub.add_parser("discord-import")
+    di.add_argument("batch", nargs="+", help="reader batch JSON file(s)")
+    dc = sub.add_parser("discord-cursors")
     d = sub.add_parser("doctor")
     d.add_argument("--x-root")
     a = ap.parse_args(argv)
 
-    s = load_settings(x_root=a.x_root)
+    s = load_settings(x_root=getattr(a, "x_root", None))
+    if a.cmd == "discord-import":
+        from themeengine.discord import import_batch
+        for f in a.batch:
+            rep = import_batch(s, json.loads(Path(f).read_text(encoding="utf-8")))
+            gaps = [k for k, v in rep.items() if v.get("gap")]
+            print(f"{f}: " + ", ".join(f"{k} +{v.get('new', 0)}" for k, v in rep.items() if v.get("read")))
+            print("GAPS (re-read from cursor): " + ", ".join(gaps) if gaps else "no gaps")
+        return 0
+    if a.cmd == "discord-cursors":
+        from themeengine.discord import cursors, load_cfg
+        print(json.dumps({g: cursors(s, g) for g in load_cfg(s).get("servers", {})}, indent=1))
+        return 0
     h = harvest(s)
     if a.cmd == "doctor":
         print(json.dumps({"x_root": str(s.x_root), "sources": h.sources, "mentions": len(h.mentions),

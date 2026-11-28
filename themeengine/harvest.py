@@ -215,13 +215,57 @@ def harvest(s: Settings) -> Harvest:
     """All sources. v0: X system only; later versions append Discord, transcripts, news."""
     h = harvest_x(s)
     validate_tags(h, s)
+    tag_discord(h, s)
     return h
+
+
+def ticker_theme_map(h: Harvest, s: Settings) -> dict[str, list[str]]:
+    """ticker -> tags it mostly appears under in text-checked X findings (>= 2 findings, >= 40%)."""
+    from collections import Counter, defaultdict
+    per: dict[str, Counter] = defaultdict(Counter)
+    tot: Counter = Counter()
+    for m in h.mentions:
+        if m.source != "x-insight":
+            continue
+        for x in m.tickers:
+            if x in s.index_like:
+                continue
+            tot[x] += 1
+            for t in m.tags:
+                if t not in s.context_tags:
+                    per[x][t] += 1
+    return {x: [t for t, n in c.items() if n >= 2 and n >= 0.4 * tot[x]] for x, c in per.items()}
+
+
+def tag_discord(h: Harvest, s: Settings) -> None:
+    """Add Discord mentions, tagged by keyword (config keywords + X tag vocabulary) and by the
+    tickers' usual X themes."""
+    from collections import Counter
+    from .discord import harvest_discord
+    known = {x for m in h.mentions for x in m.tickers} | s.ai_basket | set(s.ticker_aliases.values())
+    ms, stats = harvest_discord(s, known, h.cohorts)
+    if not ms and not stats:
+        return
+    vocab = set(s.keywords) | {t for t, n in Counter(t for m in h.mentions for t in m.tags).items()
+                               if n >= 2 and t not in s.context_tags}
+    tmap = ticker_theme_map(h, s)
+    for m in ms:
+        m.tickers = sorted({s.ticker_aliases.get(x, x) for x in m.tickers})
+        tags = {t for t in vocab if _kw_hit(t, m.text, s)}
+        for x in m.tickers:
+            tags.update(tmap.get(x, []))
+        m.tags = sorted(tags)
+    h.mentions.extend(ms)
+    for k, v in stats.items():
+        h.sources[f"discord {k}"] = v
 
 
 def _kw_hit(tag: str, text: str, s: Settings) -> bool:
     words = s.keywords.get(tag) or [w for w in re.split(r"[-\s]+", tag) if len(w) >= 3] or [tag]
     low = text.lower()
-    return any(re.search(r"(?<![a-z])" + re.escape(w), low) for w in words)
+    # short keywords (leo, btc, sic, hbm...) must be whole words (plural ok); longer ones match as prefixes
+    return any(re.search(r"(?<![a-z])" + re.escape(w.strip()) + (r"(?:s|es)?(?![a-z])" if len(w.strip()) <= 4 else ""), low)
+               for w in words)
 
 
 def validate_tags(h: Harvest, s: Settings) -> None:

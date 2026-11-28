@@ -16,6 +16,14 @@ def _e(x) -> str:
     return _h.escape(str(x))
 
 
+def who(m) -> str:
+    """Display name: Discord members as 'name (UXS)', the owner as '@pennycheck (Discord)'."""
+    if m.source == "discord":
+        parts = m.handle.split(":")
+        return f"{parts[-1]} ({parts[1].upper()} Discord)" if m.handle.startswith("discord:") else f"@{m.handle} (Discord)"
+    return f"@{m.handle}" if m.handle else "@?"
+
+
 def _delta(b: Board, key: str, score: float) -> str:
     p = b.prev_score.get(key)
     return "new" if p is None else f"{score - p:+.1f}"
@@ -48,7 +56,7 @@ def to_markdown(b: Board, max_evidence: int = 6) -> str:
             out.append("- **Fired:** " + "; ".join(t.killed_by))
         out.append("- Evidence (newest first):")
         for m in sorted(t.mentions, key=lambda m: m.day, reverse=True)[:max_evidence]:
-            out.append(f"  - {m.day} @{m.handle or '?'} [{m.kind}, {m.verified}] {m.text}")
+            out.append(f"  - {m.day} {who(m)} [{m.kind}, {m.verified}] {m.text}")
     if b.meta.get("context_tags"):
         out += ["", "Market-context tags set aside: " + ", ".join(f"{t} ({n})" for t, n in b.meta["context_tags"])]
     if b.meta.get("dropped_since_compare"):
@@ -130,7 +138,7 @@ def to_html(b: Board, max_evidence: int = 25) -> str:
         kills = "".join(f"<li>{_e(k)}</li>" for k in t.kill_criteria)
         fired = (f'<p class="fired">Kill criteria fired: {_e("; ".join(t.killed_by))}</p>' if t.killed_by else "")
         ev = "".join(
-            f'<li>{m.day} <b>@{_e(m.handle or "?")}</b> <span class="k {m.kind}">{m.kind}</span>'
+            f'<li>{m.day} <b>{_e(who(m))}</b> <span class="k {m.kind}">{m.kind}</span>'
             f'{_e(m.text)} <small>[{_e(m.verified)}]</small>{f" <a href={chr(34)}{_e(m.url)}{chr(34)}>src</a>" if m.url else ""}</li>'
             for m in sorted(t.mentions, key=lambda m: m.day, reverse=True)[:max_evidence])
         cards.append(

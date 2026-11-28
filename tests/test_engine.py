@@ -80,12 +80,22 @@ def test_harvest_reads_and_skips_bad(env):
 
 
 def test_missing_x_is_empty_not_error(tmp_path):
-    s = load_settings(x_root=str(tmp_path / "nope"))
+    root = tmp_path / "themes"
+    shutil.copytree(ROOT / "config", root / "config")
+    s = load_settings(root=root, x_root=str(tmp_path / "nope"))
     h = harvest(s)
     assert h.mentions == [] and h.warnings
     b = build_board(h, s, AS_OF, None)
     assert b.themes == []
     assert "<html" in to_html(b)
+
+
+def test_short_keywords_whole_word(env):
+    from themeengine.harvest import _kw_hit
+    s, _ = env
+    assert not _kw_hit("satellite", "Does anyone have the Leopold letter?", s)
+    assert _kw_hit("satellite", "LEO constellation demand", s)
+    assert _kw_hit("cpo", "optical transceivers", s)
 
 
 def test_classify():

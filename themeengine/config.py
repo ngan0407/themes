@@ -41,6 +41,8 @@ class Settings:
     def source_id(self, handle: str) -> str:
         """Independent-source id: handles in one group (e.g. the Aion squad) count once."""
         h = handle.lower()
+        if h.startswith("discord:"):  # members of one server count as one source
+            return ":".join(h.split(":")[:2]) + ":members"
         return self.group_of.get(h, h)
 
 

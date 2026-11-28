@@ -1,0 +1,25 @@
+# Theme board: on-demand run ("run theme board")
+
+The building chat has no shell on the laptop, so a run works on staged copies and commits results back.
+Everything is read-only towards X, Discord and the X consensus system.
+
+1. **Stage inputs** (laptop → chat workspace):
+   - `E:\Claude_Projects\X\reports\*.insights.json`, `*.calls.json`, `theses.json`, `X\config\handles.json`
+   - price files for the theme tickers from `E:\Claude_Projects\X\data\prices\` (optional)
+   - this engine's own state: `E:\Claude_Projects\Themes\data\discord\<guild>\{messages.jsonl,state.json}`
+     and the latest `data\boards\*.json` (comparison base)
+2. **Discord cursors**: `python run.py discord-cursors` (channel id → last message id read).
+3. **Read Discord** (Claude in Chrome, new tab, read-only):
+   - open `https://discord.com/channels/<guild>` (never click in the chat box; never type)
+   - paste `reader/discord_reader.js`, then `__TE.start(guild, [[name, id, cursor], ...], server)` for every
+     human channel in `config/discord.json` (skip none: empty channels cost seconds)
+   - poll `__TE.status()`; every channel must show reachedEnd and (start or cursor) reached, wrong = 0
+   - forum channels (ticker-threads): open the forum, list posts with new activity, read each thread the same way
+   - export: `__TE.exportParts()`, then `__TE.show(k)` + get_page_text per part (saved to a file),
+     reassemble into `data/discord/inbox/<stamp>_<server>.json`
+4. **Import**: `python run.py discord-import data/discord/inbox/<file>.json` → must print `no gaps`.
+   If it lists gaps, re-read those channels from their cursor and import again.
+5. **Board**: `python run.py board --x-root <staged X folder>` (laptop users: add `--fetch-prices`).
+6. **Commit back** to `E:\Claude_Projects\Themes\data\` (discord store, inbox batch, board files) and send
+   the HTML board to the user as a private file (never an artifact: it holds subscriber/member content).
+7. **Attachments** are only logged (count + message link); opening one needs the user's approval.

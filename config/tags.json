@@ -311,6 +311,48 @@
    "deposition",
    "wfe",
    "semicap"
+  ],
+  "quantum": [
+   "quantum",
+   "qubit",
+   "post-quantum",
+   "pqc"
+  ],
+  "rare-earth": [
+   "rare earth",
+   "rare-earth",
+   "critical mineral",
+   "lithium",
+   "antimony",
+   "gallium"
+  ],
+  "healthcare": [
+   "healthcare",
+   "medtech",
+   "biotech",
+   "pharma",
+   "glp-1",
+   "medical device"
+  ],
+  "defense": [
+   "defense",
+   "defence",
+   "drone",
+   "munition",
+   "pentagon",
+   "war.gov"
+  ],
+  "crypto": [
+   "bitcoin",
+   "btc ",
+   "ethereum",
+   "cryptocurrenc",
+   "crypto market",
+   "crypto stock",
+   "crypto name",
+   "stablecoin",
+   "solana",
+   "crypto treasur"
   ]
  }
 }
