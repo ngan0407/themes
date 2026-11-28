@@ -362,5 +362,24 @@
    "solana",
    "crypto treasur"
   ]
+ },
+ "labels": {
+  "dram": "Memory (DRAM/NAND)",
+  "cyber": "Cybersecurity",
+  "analog": "Analog chips",
+  "neocloud": "Neoclouds (GPU rental)",
+  "satellite": "Satellites / space",
+  "nvda-leadership": "Nvidia leadership",
+  "china": "China trade",
+  "anthropic": "Anthropic",
+  "tariffs": "Tariffs (Sec. 301)",
+  "cpo": "Co-packaged optics",
+  "open-source": "Open-source AI",
+  "packaging": "Advanced packaging",
+  "quantum": "Quantum",
+  "consumer": "Consumer",
+  "healthcare": "Healthcare",
+  "export-controls": "Export controls",
+  "power": "Power / data centres"
  }
 }
