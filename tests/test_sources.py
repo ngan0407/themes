@@ -1,0 +1,106 @@
+import json
+import shutil
+
+from themeengine.config import ROOT, load_settings
+from themeengine.harvest import harvest
+from themeengine.sources import (map_company_tickers, name_key, parse_efts_hits, parse_federal_register,
+                                 parse_openinsider, parse_sec_current_atom, parse_war_gov_day, parse_war_gov_index,
+                                 store_events)
+
+OI = """<html><body><table class="tinytable"><thead><tr>
+<th>X</th><th>Filing&nbsp;Date</th><th>Trade&nbsp;Date</th><th>Ticker</th><th>Company Name</th><th>Insider Name</th>
+<th>Title</th><th>Trade&nbsp;Type</th><th>Price</th><th>Qty</th><th>Owned</th><th>&Delta;Own</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td></td><td>2026-11-25 16:05:11</td><td>2026-11-23</td><td><a href="/COHR">COHR</a></td><td>Coherent Corp.</td>
+<td>Pagliuca Stephen</td><td>Dir</td><td>P - Purchase</td><td>$203.95</td><td>+169,910</td><td>251,910</td><td>+207%</td><td>+$34,653,145</td></tr>
+<tr><td></td><td>2026-11-25 16:10:00</td><td>2026-11-24</td><td><a href="/XYZ">XYZ</a></td><td>Tiny Co</td>
+<td>Doe Jane</td><td>CEO</td><td>P - Purchase</td><td>$2.00</td><td>+1,000</td><td>5,000</td><td>+25%</td><td>+$2,000</td></tr>
+<tr><td></td><td>2026-11-25 16:12:00</td><td>2026-11-24</td><td><a href="/ABC">ABC</a></td><td>Abc Inc</td>
+<td>Roe Rich</td><td>CFO</td><td>S - Sale</td><td>$50.00</td><td>-10,000</td><td>0</td><td>-100%</td><td>-$500,000</td></tr>
+</tbody></table></body></html>"""
+
+ATOM = """<?xml version="1.0"?><feed>
+<entry><title>SCHEDULE 13D/A - COMPASS MINERALS INTERNATIONAL INC (0001227654) (Subject)</title>
+<link rel="alternate" href="https://www.sec.gov/Archives/edgar/data/1227654/000119312526480531/x-index.htm"/>
+<summary type="html">&lt;b&gt;Filed:&lt;/b&gt; 2026-11-27 &lt;b&gt;AccNo:&lt;/b&gt; 0001193125-26-480531 &lt;b&gt;Size:&lt;/b&gt; 184 KB</summary>
+<updated>2026-11-27T16:30:00-05:00</updated></entry>
+<entry><title>SCHEDULE 13D/A - KM&amp;T Investment Holdings, LLC (0001947799) (Filed by)</title>
+<link rel="alternate" href="https://www.sec.gov/Archives/edgar/data/1947799/000119312526480531/x-index.htm"/>
+<summary type="html">&lt;b&gt;Filed:&lt;/b&gt; 2026-11-27 &lt;b&gt;AccNo:&lt;/b&gt; 0001193125-26-480531</summary>
+<updated>2026-11-27T16:30:00-05:00</updated></entry>
+<entry><title>SCHEDULE 13D - STARTEEPO SICAV a.s. (0002134293) (Filed by)</title>
+<summary type="html">AccNo: 0001493152-26-054525</summary><updated>2026-11-27T10:00:00-05:00</updated></entry>
+</feed>"""
+
+WAR_INDEX = """<div><a href="/News/Contracts/Contract/Article/4300001/">Contracts For Nov. 27, 2026</a>
+<a href="https://www.war.gov/News/Contracts/Contract/Article/4299990/">Contracts For November 26, 2026</a></div>"""
+
+WAR_DAY = """<div class="body"><p>ARMY</p>
+<p>Kratos Unmanned Aerial Systems Inc., Sacramento, California, was awarded a $48,200,000 firm-fixed-price contract for
+target drones. Work will be performed in Sacramento, California, with an estimated completion date of Nov. 30, 2029.</p>
+<p>Small Shop LLC, Dayton, Ohio, was awarded a $1,200,000 modification for spare parts (W58RGZ-26-C-0001).</p>
+<p>NAVY</p><p>General Dynamics Electric Boat, Groton, Connecticut, is being awarded a $1,050,000,000 cost-plus-incentive-fee
+modification to previously awarded contract N00024-24-C-2110 for submarine long-lead material.</p></div>"""
+
+EFTS = {"hits": {"hits": [{"_id": "0001493152-26-054000:x.htm", "_source": {
+    "ciks": ["0001084752"], "display_names": ["American Resources Corp  (AREC)  (CIK 0001084752)"],
+    "file_date": "2026-11-24", "form": "8-K", "adsh": "0001493152-26-054000"}}]}}
+
+FR = {"results": [
+    {"document_number": "2026-24001", "type": "Proposed Rule", "title": "Section 301 Overcapacity: Proposed Action and Request for Comments",
+     "abstract": "Proposed tariffs of up to 20 percent ...", "publication_date": "2026-11-25",
+     "html_url": "https://www.federalregister.gov/d/2026-24001", "agencies": [{"name": "Trade Representative, Office of United States"}]},
+    {"document_number": "2026-24002", "type": "Notice", "title": "Sunshine Act Meetings", "abstract": "",
+     "publication_date": "2026-11-25", "html_url": "x", "agencies": []}]}
+
+
+def test_openinsider():
+    ev = parse_openinsider(OI, min_value=100000)
+    assert len(ev) == 1
+    e = ev[0]
+    assert e["ticker"] == "COHR" and e["amount_usd"] == 34653145 and e["day"] == "2026-11-23"
+    assert "Pagliuca" in e["actor"] and e["url"] == "http://openinsider.com/COHR" and e["kind"] == "insider_buy"
+
+
+def test_sec_13d_atom():
+    ev = parse_sec_current_atom(ATOM, {"1227654": "CMP"})
+    assert len(ev) == 1                                      # only accessions with a Subject entry
+    e = ev[0]
+    assert e["ticker"] == "CMP" and e["actor"].startswith("KM&T") and e["day"] == "2026-11-27"
+    assert "amended" in e["text"]
+
+
+def test_efts_402():
+    ev = parse_efts_hits(EFTS, {}, "restatement", "Item 4.02 non-reliance (restatement)")
+    assert ev[0]["ticker"] == "AREC" and ev[0]["kind"] == "restatement" and ev[0]["day"] == "2026-11-24"
+    assert ev[0]["url"].startswith("https://www.sec.gov/Archives/edgar/data/1084752/000149315226054000")
+
+
+def test_war_gov():
+    idx = parse_war_gov_index(WAR_INDEX)
+    assert idx == [("2026-11-27", "https://www.war.gov/News/Contracts/Contract/Article/4300001/"),
+                   ("2026-11-26", "https://www.war.gov/News/Contracts/Contract/Article/4299990/")]
+    ev = parse_war_gov_day(WAR_DAY, "2026-11-27", "u", 7_500_000)
+    assert [e["company"] for e in ev] == ["Kratos Unmanned Aerial Systems Inc.", "General Dynamics Electric Boat"]
+    assert ev[0]["amount_usd"] == 48_200_000 and ev[1]["amount_usd"] == 1_050_000_000
+    map_company_tickers(ev, {name_key("Kratos Unmanned Aerial Systems Inc."): "KTOS"})
+    assert ev[0]["ticker"] == "KTOS"
+
+
+def test_federal_register():
+    ev = parse_federal_register(FR, ["tariff", "section 301"])
+    assert len(ev) == 1 and ev[0]["kind"] == "policy" and "Section 301" in ev[0]["text"]
+
+
+def test_records_become_evidence(tmp_path):
+    root = tmp_path / "themes"
+    shutil.copytree(ROOT / "config", root / "config")
+    s = load_settings(root=root, x_root=str(tmp_path / "noX"))
+    evs = parse_openinsider(OI, 100000) + parse_federal_register(FR, ["tariff"])
+    assert store_events(s, evs) == 2 and store_events(s, evs) == 0      # rerun is deduplicated
+    h = harvest(s)
+    rec = [m for m in h.mentions if m.source == "records"]
+    assert len(rec) == 2 and all(m.kind == "action" and m.verified == "verified" for m in rec)
+    pol = next(m for m in rec if m.direction == "policy")
+    assert "tariffs" in pol.tags
+    assert s.source_id(rec[0].handle).startswith("records:")

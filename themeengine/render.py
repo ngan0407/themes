@@ -18,6 +18,9 @@ def _e(x) -> str:
 
 def who(m) -> str:
     """Display name: Discord members as 'name (UXS)', the owner as '@pennycheck (Discord)'."""
+    if m.source == "records":
+        return {"openinsider": "OpenInsider (Form 4)", "sec-edgar": "SEC EDGAR", "war.gov": "war.gov",
+                "federal-register": "Federal Register"}.get(m.handle.split(":", 1)[-1], m.handle)
     if m.source == "discord":
         parts = m.handle.split(":")
         return f"{parts[-1]} ({parts[1].upper()} Discord)" if m.handle.startswith("discord:") else f"@{m.handle} (Discord)"

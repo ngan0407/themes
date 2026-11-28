@@ -62,8 +62,10 @@ def score_theme(t: Theme, s: Settings, as_of: date, cohorts: dict[str, str], coh
     notes: dict[str, str] = {}
 
     # breadth (independent sources)
-    srcs = {s.source_id(m.handle) for m in ms + cs if m.handle}
-    groups = {cohorts.get(m.handle.lower(), "?") for m in ms + cs if m.handle}
+    people = [m for m in ms + cs if m.handle and m.source != "records"]
+    records = [m for m in ms if m.source == "records"]
+    srcs = {s.source_id(m.handle) for m in people}
+    groups = {cohorts.get(m.handle.lower(), "?") for m in people}
     groups.discard("?")
     sc["breadth"] = _clamp((1 - math.exp(-len(srcs) / 3)) * (0.7 + 0.3 * min(len(groups), 3) / 3))
     notes["breadth"] = f"{len(srcs)} independent sources, {len(groups)} cohorts"
@@ -164,6 +166,13 @@ def score_theme(t: Theme, s: Settings, as_of: date, cohorts: dict[str, str], coh
 
     if sc["ai_correlation"] < 0.4 and sc["crowding"] < 0.4 and t.first_order:
         t.flags.append("off-basket" if corrs else "off-basket (unpriced)")
+    if records:
+        rk = Counter(m.direction for m in records)
+        notes["records"] = "official records: " + ", ".join(f"{k.replace('_', ' ')} {n}" for k, n in rk.most_common())
+        if any(k in rk for k in ("insider_buy", "holder_stake", "contract")):
+            t.flags.append("records confirm")
+        if "restatement" in rk:
+            t.flags.append("red flag filing")
     early = [m for m in ms if m.early]
     if early:
         t.flags.append("under-the-radar")

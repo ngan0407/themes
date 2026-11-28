@@ -216,7 +216,38 @@ def harvest(s: Settings) -> Harvest:
     h = harvest_x(s)
     validate_tags(h, s)
     tag_discord(h, s)
+    tag_records(h, s)
     return h
+
+
+def tag_records(h: Harvest, s: Settings) -> None:
+    """v2: official records pulled by `run.py pull` (data/sources/events.jsonl) -> verified action evidence."""
+    from collections import Counter
+    from .sources import load_events
+    evs = load_events(s)
+    if not evs:
+        return
+    vocab = set(s.keywords) | {t for t, n in Counter(t for m in h.mentions for t in m.tags).items()
+                               if n >= 2 and t not in s.context_tags}
+    tmap = ticker_theme_map(h, s)
+    kinds = Counter()
+    for e in evs.values():
+        try:
+            day = date.fromisoformat(e.get("day", "")[:10])
+        except ValueError:
+            continue
+        tk = s.ticker_aliases.get((e.get("ticker") or "").upper(), (e.get("ticker") or "").upper())
+        tickers = [tk] if tk else []
+        tags = {t for t in vocab if _kw_hit(t, e.get("text", ""), s)}
+        for x in tickers:
+            tags.update(tmap.get(x, []))
+        h.mentions.append(Mention(
+            id="ev" + e["id"], source="records", day=day, handle=f"records:{e.get('source', 'record')}", text=e.get("text", ""),
+            tickers=tickers, tags=sorted(tags), kind="action", verified="verified", url=e.get("url", ""),
+            report=f"{e.get('source')}:{e.get('kind')}", direction=e.get("kind", "")))
+        kinds[e.get("kind", "?")] += 1
+    for k, v in kinds.items():
+        h.sources[f"records {k}"] = v
 
 
 def ticker_theme_map(h: Harvest, s: Settings) -> dict[str, list[str]]:

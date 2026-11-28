@@ -3,10 +3,15 @@
 The building chat has no shell on the laptop, so a run works on staged copies and commits results back.
 Everything is read-only towards X, Discord and the X consensus system.
 
+0. **User, on the laptop (optional but recommended)**: in `E:\Claude_Projects\Themes` run
+   `python run.py pull` (free public records: OpenInsider Form 4 buys, SEC 13D/13D-A and 8-K Item 4.02,
+   war.gov contracts, Federal Register trade actions → `data\sources\events.jsonl`). Each source prints its
+   count or its error; one failing source never stops the others.
 1. **Stage inputs** (laptop → chat workspace):
    - `E:\Claude_Projects\X\reports\*.insights.json`, `*.calls.json`, `theses.json`, `X\config\handles.json`
    - price files for the theme tickers from `E:\Claude_Projects\X\data\prices\` (optional)
-   - this engine's own state: `E:\Claude_Projects\Themes\data\discord\<guild>\{messages.jsonl,state.json}`
+   - this engine's own state: `E:\Claude_Projects\Themes\data\discord\<guild>\{messages.jsonl,state.json}`,
+     `data\sources\events.jsonl`
      and the latest `data\boards\*.json` (comparison base)
 2. **Discord cursors**: `python run.py discord-cursors` (channel id → last message id read).
 3. **Read Discord** (Claude in Chrome, new tab, read-only):

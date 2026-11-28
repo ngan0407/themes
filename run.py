@@ -33,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     di = sub.add_parser("discord-import")
     di.add_argument("batch", nargs="+", help="reader batch JSON file(s)")
     dc = sub.add_parser("discord-cursors")
+    sub.add_parser("pull", help="download free public records (SEC, OpenInsider, war.gov, Federal Register)")
     d = sub.add_parser("doctor")
     d.add_argument("--x-root")
     a = ap.parse_args(argv)
@@ -45,6 +46,11 @@ def main(argv: list[str] | None = None) -> int:
             gaps = [k for k, v in rep.items() if v.get("gap")]
             print(f"{f}: " + ", ".join(f"{k} +{v.get('new', 0)}" for k, v in rep.items() if v.get("read")))
             print("GAPS (re-read from cursor): " + ", ".join(gaps) if gaps else "no gaps")
+        return 0
+    if a.cmd == "pull":
+        from themeengine.sources import pull
+        for k, v in pull(s).items():
+            print(f"{k}: {v}")
         return 0
     if a.cmd == "discord-cursors":
         from themeengine.discord import cursors, load_cfg

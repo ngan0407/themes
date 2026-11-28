@@ -15,6 +15,9 @@ that do NOT move with the AI/semis basket. Design brief and live **Status** sect
 - Run `python -m pytest -q` before saying a code change works.
 
 ## Use
+- On-demand run procedure: `RUNBOOK.md` (Discord reader: `reader/discord_reader.js`).
+- `python run.py pull`: free public records (SEC EDGAR, OpenInsider, war.gov, Federal Register); laptop only.
+- `python run.py discord-import <batch.json>` / `python run.py discord-cursors`.
 - `python run.py doctor`: what inputs are visible.
 - `python run.py board`: today's theme board -> `data/boards/<date>.html|md|json`.
 - `python run.py board --fetch-prices`: also download free Yahoo closes (no key, no credits) for the
