@@ -312,8 +312,21 @@ class Fetcher:
         self.raw = s.data_dir / "sources" / "raw"
         self.log: list[str] = []
         self._last_sec = 0.0
+        self.offline: dict[str, str] | None = None
+        self.offline_dir: Path | None = None
+        self.urls: list[str] = []
 
     def get(self, url: str, sec: bool = False, save: str | None = None) -> str:
+        if self.offline is not None:  # responses saved from the user's browser: {url: file} in manifest.json
+            self.urls.append(url)
+            if url not in self.offline:
+                raise OSError(f"not in the saved responses: {url}")
+            body = (self.offline_dir / self.offline[url]).read_text(encoding="utf-8")
+            if save:
+                p = self.raw / save
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(body, encoding="utf-8")
+            return body
         if sec:  # EDGAR fair access: <= 10 requests/second, declared contact
             wait = 0.15 - (time.time() - self._last_sec)
             if wait > 0:
@@ -343,15 +356,22 @@ class Fetcher:
         return cik_t, title_t
 
 
-def pull(s: Settings, today: date | None = None) -> dict:
+def pull(s: Settings, today: date | None = None, from_dir: Path | None = None) -> dict:
+    """Download (laptop) or, with from_dir, read responses saved from the user's browser (manifest.json maps each
+    URL to a file). Same parsers, same deduplicated store either way."""
     cfg = json.loads((s.root / "config" / "sources.json").read_text(encoding="utf-8"))
     f = Fetcher(s, cfg)
+    if from_dir is not None:
+        f.offline_dir = Path(from_dir)
+        man = f.offline_dir / "manifest.json"
+        f.offline = json.loads(man.read_text(encoding="utf-8")) if man.is_file() else {}
     today = today or date.today()
     since = today - timedelta(days=int(cfg.get("days_back", 7)))
     stamp = today.isoformat()
     events: list[dict] = []
     report: dict[str, str] = {}
-    has_email = "@" in (cfg.get("sec_contact_email") or "")
+    # saved browser responses need no contact header (the user's own browser fetched them)
+    has_email = "@" in (cfg.get("sec_contact_email") or "") or from_dir is not None
     cik_t, title_t = {}, {}
     if has_email:
         try:

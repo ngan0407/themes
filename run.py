@@ -33,7 +33,10 @@ def main(argv: list[str] | None = None) -> int:
     di = sub.add_parser("discord-import")
     di.add_argument("batch", nargs="+", help="reader batch JSON file(s)")
     dc = sub.add_parser("discord-cursors")
-    sub.add_parser("pull", help="download free public records (SEC, OpenInsider, war.gov, Federal Register)")
+    pl = sub.add_parser("pull", help="download free public records (SEC, OpenInsider, war.gov, Federal Register)")
+    pl.add_argument("--from-dir", help="read responses saved from the browser instead (folder with manifest.json)")
+    pl.add_argument("--list-urls", action="store_true", help="print the URLs a pull needs, then stop")
+    pl.add_argument("--today", help="YYYY-MM-DD (default: today)")
     rp = sub.add_parser("report", help="PDF: Claude's analysis (data/analysis/<date>.json) + board -> reports/")
     rp.add_argument("--date", default=date.today().isoformat())
     ie = sub.add_parser("import-contracts", help="war.gov rows read in the browser (data/sources/inbox/*_wargov.json)")
@@ -60,8 +63,25 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{import_contract_rows(s, json.loads(Path(a.batch).read_text(encoding='utf-8')))} new contract events")
         return 0
     if a.cmd == "pull":
+        from pathlib import Path
         from themeengine.sources import pull
-        for k, v in pull(s).items():
+        day = date.fromisoformat(a.today) if a.today else None
+        if a.list_urls:  # dry run against an empty folder: every fetch fails, the URLs are recorded
+            import tempfile
+            from themeengine import sources as S
+            seen = []
+            orig = S.Fetcher.get
+            def rec(self, url, sec=False, save=None):  # noqa: E306
+                seen.append(url)
+                return ""  # empty response: every source carries on, so all URLs get listed
+            S.Fetcher.get = rec
+            with tempfile.TemporaryDirectory() as td:
+                (Path(td) / "manifest.json").write_text("{}")
+                pull(s, day, Path(td))
+            S.Fetcher.get = orig
+            print("\n".join(dict.fromkeys(seen)))
+            return 0
+        for k, v in pull(s, day, Path(a.from_dir) if a.from_dir else None).items():
             print(f"{k}: {v}")
         return 0
     if a.cmd == "discord-cursors":

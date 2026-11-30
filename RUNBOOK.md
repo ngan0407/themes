@@ -7,6 +7,10 @@ Everything is read-only towards X, Discord and the X consensus system.
    `python run.py pull` (free public records: OpenInsider Form 4 buys, SEC 13D/13D-A and 8-K Item 4.02,
    war.gov contracts, Federal Register trade actions → `data\sources\events.jsonl`). Each source prints its
    count or its error; one failing source never stops the others.
+   **If the laptop can't run it** (no shell): `python run.py pull --list-urls` prints the URLs; fetch each in the user's
+   Chrome from a normal page on the same site (SEC: www.sec.gov/edgar/search/; Federal Register: its home page; XML
+   feed pages can't show the export overlay), save the responses to `data/sources/inbox/<date>_browser/` with a
+   `manifest.json` ({url: file}), then `python run.py pull --from-dir data/sources/inbox/<date>_browser`.
 1. **Stage inputs** (laptop → chat workspace):
    - `E:\Claude_Projects\X\reports\*.insights.json`, `*.calls.json`, `theses.json`, `X\config\handles.json`
    - price files for the theme tickers from `E:\Claude_Projects\X\data\prices\` (optional)

@@ -181,3 +181,30 @@ def test_records_become_evidence(tmp_path):
     themes, _ = build_themes(h, s, date(2026, 11, 28))
     assert themes == []            # records alone never create a theme
     assert s.source_id(rec[0].handle).startswith("records:")
+
+
+def test_pull_from_saved_browser_responses(tmp_path):
+    """Laptop shell unavailable: responses saved from the browser go through the same parsers and store."""
+    import json
+    import shutil
+    from datetime import date
+    from themeengine.config import ROOT, load_settings
+    from themeengine.sources import load_events, pull
+    root = tmp_path / "themes"
+    shutil.copytree(ROOT / "config", root / "config")
+    s = load_settings(root=root, x_root=str(tmp_path / "noX"))
+    d = tmp_path / "saved"
+    d.mkdir()
+    fr = {"count": 1, "results": [{"title": "Notice of Action: Section 301 tariff on imports", "type": "Notice",
+                                   "abstract": "USTR proposes a section 301 tariff.", "document_number": "2026-1",
+                                   "html_url": "https://www.federalregister.gov/d/2026-1", "publication_date": "2026-11-30",
+                                   "agencies": [{"name": "Trade Representative, Office of United States"}]}]}
+    (d / "fr.json").write_text(json.dumps(fr))
+    url = ("https://www.federalregister.gov/api/v1/documents.json?per_page=100&order=newest&conditions%5Bpublication_date"
+           "%5D%5Bgte%5D=2026-11-23&conditions%5Bagencies%5D%5B%5D=trade-representative-office-of-united-states"
+           "&conditions%5Bagencies%5D%5B%5D=industry-and-security-bureau&conditions%5Bagencies%5D%5B%5D=international-"
+           "trade-administration")
+    (d / "manifest.json").write_text(json.dumps({url: "fr.json"}))
+    rep = pull(s, date(2026, 11, 30), d)
+    assert rep["federal register"] == "1 events" and rep["openinsider"].startswith("failed")
+    assert any(e["kind"] == "policy" for e in load_events(s).values())
