@@ -3,14 +3,20 @@
 The building chat has no shell on the laptop, so a run works on staged copies and commits results back.
 Everything is read-only towards X, Discord and the X consensus system.
 
-0. **User, on the laptop (optional but recommended)**: in `E:\Claude_Projects\Themes` run
-   `python run.py pull` (free public records: OpenInsider Form 4 buys, SEC 13D/13D-A and 8-K Item 4.02,
-   war.gov contracts, Federal Register trade actions → `data\sources\events.jsonl`). Each source prints its
-   count or its error; one failing source never stops the others.
-   **If the laptop can't run it** (no shell): `python run.py pull --list-urls` prints the URLs; fetch each in the user's
-   Chrome from a normal page on the same site (SEC: www.sec.gov/edgar/search/; Federal Register: its home page; XML
-   feed pages can't show the export overlay), save the responses to `data/sources/inbox/<date>_browser/` with a
-   `manifest.json` ({url: file}), then `python run.py pull --from-dir data/sources/inbox/<date>_browser`.
+0. **Official records, in the user's Chrome (user decision 30 Nov: Chrome for all four sources; read-only)**:
+   `python run.py pull --list-urls --today <date>` prints the URLs. For each site open a NEW tab on a normal HTML page of
+   that site and `fetch()` the URLs from there (same origin), keep the bodies in `window.__R`, export in 46k parts with the
+   dump overlay + get_page_text, and save them to `data/sources/inbox/<date>_browser/` with `manifest.json` ({url: file}):
+   - OpenInsider: open http://openinsider.com/ (the user allowed a one-time Chrome exception: the site has no https;
+     Chrome extensions cannot touch the warning page, so if it reappears ask the user to click "Continue to site"),
+     fetch both screener pages; keep only each page's `table.tinytable` outerHTML (the parser needs only the table).
+   - SEC: open https://www.sec.gov/edgar/search/ (an XML feed page cannot show the overlay), fetch the four 13D
+     `getcurrent` Atom feeds and the efts.sec.gov Item 4.02 search.
+   - Federal Register: open https://www.federalregister.gov/, fetch the API URL.
+   - war.gov: step 3b below (contract rows -> `import-contracts`).
+   Then `python run.py pull --from-dir data/sources/inbox/<date>_browser --today <date>` (same parsers, deduplicated
+   store). Every source must print a count; a failure goes into the report caveats. The laptop `python run.py pull`
+   remains a fallback (works for all but war.gov).
 1. **Stage inputs** (laptop → chat workspace):
    - `E:\Claude_Projects\X\reports\*.insights.json`, `*.calls.json`, `theses.json`, `X\config\handles.json`
    - price files for the theme tickers from `E:\Claude_Projects\X\data\prices\` (optional)
