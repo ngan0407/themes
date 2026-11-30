@@ -73,6 +73,17 @@ def to_markdown(b: Board, max_evidence: int = 6) -> str:
                        f"| {', '.join(k.replace('_', ' ') + ' ' + str(n) for k, n in r.kinds.items())} | {', '.join(r.themes) or '—'} |")
         if neg:
             out += ["", "Red flags (restatement filings): " + ", ".join(f"{r.ticker} ({r.company[:30]})" for r in neg)]
+    fd = b.feeds or {}
+    live = [c for c in fd.get("channels", []) if c["window"] and not c["skipped"]]
+    if live:
+        out += ["", f"## Automated feeds (Discord bots, last {fd.get('days', 7)} days; not scored)", "",
+                "| Channel | What it is | Posts | Top tickers |", "|---|---|---|---|"]
+        for c in sorted(live, key=lambda c: -c["window"]):
+            out.append(f"| {c['name']} | {c['what']} | {c['window']} | {', '.join(c['top_tickers'][:6]) or '—'} |")
+        hit = [(x, v) for x, v in fd.get("tickers", {}).items() if len(v["channels"]) >= 2][:15]
+        if hit:
+            out += ["", "Tickers named by 2+ feeds: " + "; ".join(
+                f"{x} ({v['n']} posts, {', '.join(v['themes']) or 'no theme'})" for x, v in hit)]
     if b.meta.get("context_tags"):
         out += ["", "Market-context tags set aside: " + ", ".join(f"{t} ({n})" for t, n in b.meta["context_tags"])]
     if b.meta.get("dropped_since_compare"):

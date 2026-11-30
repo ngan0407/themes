@@ -1,4 +1,5 @@
-// Theme engine: Discord human-channel reader (v1, "dom-v6").
+// Theme engine: Discord channel reader (human + automated channels, "dom-v7").
+// v7: embeds kept up to 3,000 chars (automated channels post their content as embeds).
 // Paste into the Discord tab with Claude in Chrome's javascript tool. READ-ONLY:
 // it only reads the page DOM and scrolls the message list. It never types, clicks, reacts or uses
 // the user's token. Validated on 28 Nov 2026 against "Undefined X Subs".
@@ -48,7 +49,7 @@
         const links = [...(content ? content.querySelectorAll('a[href]') : []), ...(acc ? acc.querySelectorAll('a[href]') : [])]
           .map(a => a.href).filter(h => !h.includes('/attachments/') && !h.includes('discord.com/channels'));
         got.set(mid, { id: mid, author: uname ? uname.textContent.trim() : null, ts: time ? time.getAttribute('datetime') : null,
-          text: content ? content.innerText.trim() : '', embed: acc ? acc.innerText.trim().slice(0, 600) : '',
+          text: content ? content.innerText.trim() : '', embed: acc ? acc.innerText.trim().slice(0, 4000) : '',
           reply: reply ? reply.innerText.trim().slice(0, 160) : '', atts: [...new Set(atts)].length,
           links: [...new Set(links)].slice(0, 6), bot: !!li.querySelector('[class*="botTag"]') });
       }
@@ -110,14 +111,14 @@
       return JSON.stringify({ job: this.job, ch: Object.values(this.all).map(v => v.name + ':' + (v.err || [v.stat.n, v.stat.reachedEnd, v.stat.reachedStart || v.stat.reachedStop, v.stat.wrong].join('/'))) });
     },
     exportParts(N = 46000) {
-      const out = { server: this.server, guild: this.guild, fetched_at: new Date().toISOString(), reader: 'dom-v6', channels: {} };
+      const out = { server: this.server, guild: this.guild, fetched_at: new Date().toISOString(), reader: 'dom-v7', channels: {} };
       for (const [id, v] of Object.entries(this.all)) {
         const msgs = [];
         for (const m of (v.msgs || [])) {
           if (!m.author && JOIN.test(m.text || '')) continue;
           const o = { id: m.id, author: m.author, ts: m.ts };
           if (m.text) o.text = clean(m.text);
-          const e = emb(m.embed); if (e) o.embed = /PNG|IHDR/.test(e) ? e.split('\n').slice(0, 3).join(' ').replace(/[^\x20-\x7E]/g, '').slice(0, 120) : e.slice(0, 300);
+          const e = emb(m.embed); if (e) o.embed = /PNG|IHDR/.test(e) ? e.split('\n').slice(0, 3).join(' ').replace(/[^\x20-\x7E]/g, '').slice(0, 120) : e.slice(0, 3000);
           if (m.reply) o.reply = clean(m.reply); if (m.atts) o.atts = m.atts; if (m.links.length) o.links = m.links.map(clean); if (m.bot) o.bot = true;
           msgs.push(o);
         }

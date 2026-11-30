@@ -30,6 +30,7 @@ class Board:
     compared_to: str
     meta: dict = field(default_factory=dict)
     radar: dict = field(default_factory=dict)
+    feeds: dict = field(default_factory=dict)
 
 
 def compute(h: Harvest, s: Settings, as_of: date, prices: Prices | None) -> tuple[list[Theme], dict]:
@@ -97,10 +98,15 @@ def build_board(h: Harvest, s: Settings, as_of: date, prices: Prices | None = No
     from .radar import attach, build_radar
     radar = build_radar(s, as_of)
     attach(themes, radar)
+    from .feeds import build_feeds
+    from .harvest import ticker_theme_map
+    known = {x for m in h.mentions for x in m.tickers} | s.ai_basket | set(s.ticker_aliases.values())
+    feeds = build_feeds(s, as_of, known, ticker_theme_map(h, s),
+                        {t.key: set(t.first_order) for t in themes if not t.killed_by})
     meta["dropped_since_compare"] = sorted(k for k in prev_scores if k not in {t.key for t in themes}
                                            and not any(k in t.tags for t in themes))
     return Board(as_of=as_of, themes=themes, status=status, prev_score=prev_score, compared_to=compared_to, meta=meta,
-                 radar=radar)
+                 radar=radar, feeds=feeds)
 
 
 def board_json(b: Board) -> dict:
@@ -123,6 +129,7 @@ def board_json(b: Board) -> dict:
         "radar": [{"ticker": r.ticker, "company": r.company, "score": r.score, "size_rank": r.size_rank, "kinds": r.kinds,
                    "themes": r.themes, "red_flag": r.red_flag, "lines": r.lines}
                   for r in sorted(b.radar.values(), key=lambda r: -abs(r.score))],
+        "feeds": b.feeds,
     }
 
 

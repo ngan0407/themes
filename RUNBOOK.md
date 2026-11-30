@@ -17,7 +17,9 @@ Everything is read-only towards X, Discord and the X consensus system.
 3. **Read Discord** (Claude in Chrome, new tab, read-only):
    - open `https://discord.com/channels/<guild>` (never click in the chat box; never type)
    - paste `reader/discord_reader.js`, then `__TE.start(guild, [[name, id, cursor], ...], server)` for every
-     human channel in `config/discord.json` (skip none: empty channels cost seconds)
+     human channel AND every automated channel (`automated_channels`) in `config/discord.json` (skip none: empty
+     channels cost seconds). Automated channels are reported as feeds (board section "Automated feeds"), never
+     counted as people or scored.
    - poll `__TE.status()`; every channel must show reachedEnd and (start or cursor) reached, wrong = 0
    - forum channels (ticker-threads): open the forum, list posts with new activity, read each thread the same way
    - export: `__TE.exportParts()`, then `__TE.show(k)` + get_page_text per part (saved to a file),
@@ -33,6 +35,7 @@ Everything is read-only towards X, Discord and the X consensus system.
    summary_title, summary_text, summary_points (bold lead-ins: Best off-basket idea / Most contested / Outlier /
    Smart money / Avoid), regime (paragraphs), debates (Consensus / Divergence / Outlier bullets),
    themes{key:{verdict, tone good|bad|warn|info, view, bull, bear, watch, invalidation?}}, radar_notes{TICKER},
+   feed_summary (bullets) and feed_notes{channel: one line} for the automated feeds,
    coming_up [[when, event, theme]], caveats; optional labels{key: display name} (defaults in config/tags.json).
    Inline <b> allowed. Check every number against the board / `data/sources/events.jsonl`.
 7. **PDF**: `python run.py report --date <date>` -> `reports/<date>_theme_report.pdf` (board data + analysis;

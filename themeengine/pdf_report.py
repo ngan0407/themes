@@ -236,17 +236,42 @@ def build_report(board: dict, analysis: dict | None, labels: dict, chart: Path |
                            + ". Treat as names to avoid on the long side."})
         rep["sections"].append({"heading": "5. Smart-money radar", "blocks": blocks})
 
-    # ---- 6 coming up
+    # ---- 6 automated feeds
+    fd = board.get("feeds") or {}
+    live = sorted([c for c in fd.get("channels", []) if c["window"] and not c["skipped"]], key=lambda c: -c["window"])
+    if live:
+        fnotes = a.get("feed_notes", {})
+        blocks = [{"type": "para", "text": f"pennycheck's automated channels (RSS bots and his own AI agent) over the last "
+                                           f"{fd.get('days', 7)} days. They report public sources, so they are shown here but "
+                                           "never counted as people or put into a theme's score."}]
+        if a.get("feed_summary"):
+            blocks.append({"type": "bullets", "items": a["feed_summary"]})
+        rows = [[f"<b>{_esc(c['name'])}</b>", _esc(c["what"]), str(c["window"]),
+                 _esc(", ".join(c["top_tickers"][:5]) or "–"), fnotes.get(c["name"], "")] for c in live]
+        blocks.append({"type": "table", "columns": ["Channel", "What it is", "Posts", "Top tickers", "Claude's read"],
+                       "widths": [0.15, 0.21, 0.075, 0.165, 0.40], "rows": rows})
+        tk = fd.get("tickers", {})
+        in_theme = [(x, v) for x, v in tk.items() if v["themes"] and len(v["channels"]) >= 1][:12]
+        off = [(x, v) for x, v in tk.items() if not v["themes"] and len(v["channels"]) >= 2][:12]
+        if in_theme:
+            blocks.append({"type": "para", "text": "<b>Feed names inside current themes:</b> " + _esc("; ".join(
+                f"{x} ({', '.join(L(t) for t in v['themes'][:2])}; {v['n']} posts)" for x, v in in_theme))})
+        if off:
+            blocks.append({"type": "para", "text": "<b>Named by two or more feeds, in no theme yet:</b> " + _esc("; ".join(
+                f"{x} ({v['n']} posts: {', '.join(v['channels'][:3])})" for x, v in off))})
+        rep["sections"].append({"heading": "6. Automated feeds (Discord bots)", "blocks": blocks})
+
+    # ---- 7 coming up
     if a.get("coming_up"):
-        rep["sections"].append({"heading": "6. Coming up", "blocks": [
+        rep["sections"].append({"heading": "7. Coming up", "blocks": [
             {"type": "table", "columns": ["When", "Event", "Theme / why it matters"], "widths": [0.18, 0.44, 0.38],
              "rows": a["coming_up"]}]})
     elif a.get("watchlist"):
-        rep["sections"].append({"heading": "6. Coming up", "blocks": [{"type": "bullets", "items": a["watchlist"]}]})
+        rep["sections"].append({"heading": "7. Coming up", "blocks": [{"type": "bullets", "items": a["watchlist"]}]})
 
     # ---- 7 caveats
     if a.get("caveats"):
-        rep["sections"].append({"heading": "7. Data caveats", "blocks": [{"type": "bullets", "items": a["caveats"]}]})
+        rep["sections"].append({"heading": "8. Data caveats", "blocks": [{"type": "bullets", "items": a["caveats"]}]})
 
     # ---- appendix
     rows = []

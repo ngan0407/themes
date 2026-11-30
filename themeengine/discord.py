@@ -92,6 +92,18 @@ def clean_text(t: str) -> str:
     return EDITED_RE.sub("", t or "").strip()
 
 
+FEED_SIG_RE = re.compile(r"(Written|Compiled) by Claude|Not financial advice", re.I)
+
+
+def is_feed(m: dict, sv: dict) -> bool:
+    """A bot post in an automated channel (members also chat there; their posts stay people evidence)."""
+    if m.get("ch") not in (sv.get("automated_channels") or {}):
+        return False
+    authors = {a.lower() for a in sv.get("feed_authors", [])}
+    return m.get("channel") in set(sv.get("feed_only_channels", [])) or bool(m.get("bot")) or (m.get("author") or "").lower() in authors \
+        or bool(FEED_SIG_RE.search((m.get("text") or "") + (m.get("embed") or "")))
+
+
 def import_batch(s: Settings, batch: dict) -> dict:
     """Merge a reader batch. Returns a report {channel: {new, total, cursor, gap}}."""
     guild = str(batch["guild"])
@@ -187,6 +199,9 @@ def harvest_discord(s: Settings, known_tickers: set[str], cohorts: dict[str, str
         for m in msgs.values():
             stats["messages"] += 1
             text = m.get("text") or ""
+            if is_feed(m, sv):  # bot feeds: reported by feeds.py, never counted as people
+                stats["feeds (reported separately)"] += 1
+                continue
             if m.get("channel") in drop:
                 stats["dropped: channel"] += 1
                 continue

@@ -1,5 +1,5 @@
 {
- "note": "Discord servers read by v1 (read-only, via Claude in Chrome). owner_x_handle: the owner's X handle, so his Discord posts and his X posts count as one source. drop_channels: never harvested. odds_channels: kept only when a message is about markets or politics. Members of one server count as one independent source for breadth. extra_known_tickers: tickers to recognise without a $ even if the X reports never mention them.",
+ "note": "Discord servers read by v1 (read-only, via Claude in Chrome). owner_x_handle: the owner's X handle, so his Discord posts and his X posts count as one source. drop_channels: never harvested. odds_channels: kept only when a message is about markets or politics. Members of one server count as one independent source for breadth. extra_known_tickers: tickers to recognise without a $ even if the X reports never mention them. automated_channels: bot/feed channels (The Wire and below), read in full like the human ones but reported as feeds: never counted as people, never in the theme score. feed_skip_channels: read and stored but left out of the report (x-feed duplicates the X system; quiz and self-grading channels carry no new facts). feed_authors: posters treated as bots in automated channels (members who chat there still count as people). feed_ticker_stopwords: jargon never read as a ticker in bot posts. feed_only_channels: every post is feed output, even when the owner posts it himself (he pastes his agent's brief).",
  "servers": {
   "1575615858011807876": {
    "name": "Undefined X Subs",
@@ -38,7 +38,220 @@
     "betting",
     "kalshi"
    ],
-   "automated_categories_from": "The Wire"
+   "automated_categories_from": "The Wire",
+   "automated_channels": {
+    "1575619440781951157": {
+     "name": "breaking-news",
+     "category": "The Wire",
+     "what": "CNBC top-news RSS (timeline)"
+    },
+    "1575619455461888141": {
+     "name": "sec-filings",
+     "category": "The Wire",
+     "what": "SEC EDGAR RSS, Schedule 13D/A holder stakes"
+    },
+    "1575619470087553204": {
+     "name": "insider-buys",
+     "category": "The Wire",
+     "what": "OpenInsider Form 4 open-market buys, daily digest"
+    },
+    "1575619484016709872": {
+     "name": "unusual-options",
+     "category": "The Wire",
+     "what": "unusual options activity"
+    },
+    "1575619498168422410": {
+     "name": "gov-contracts",
+     "category": "The Wire",
+     "what": "war.gov daily contract announcements"
+    },
+    "1575619512726851624": {
+     "name": "earnings-calendar",
+     "category": "The Wire",
+     "what": "earnings calendar"
+    },
+    "1575619526920241192": {
+     "name": "halts-and-movers",
+     "category": "The Wire",
+     "what": "premarket movers and trading halts digest"
+    },
+    "1575619541709365329": {
+     "name": "x-feed",
+     "category": "The Wire",
+     "what": "pennycheck's own X posts (already in the X system)"
+    },
+    "1575628825491013815": {
+     "name": "claudes-daily-brief",
+     "category": "The Wire",
+     "what": "daily brief: tape, asymmetric setups, catalyst calendar"
+    },
+    "1575650191619391548": {
+     "name": "asia-supplier-tape",
+     "category": "The Wire",
+     "what": "Korea/Taiwan/Japan supplier news tape"
+    },
+    "1575619630251114506": {
+     "name": "one-of-ones",
+     "category": "The Lab",
+     "what": "Google News keyword alerts on supplier/contract stories"
+    },
+    "1575619644197445755": {
+     "name": "supply-chain-forensics",
+     "category": "The Lab",
+     "what": "supply-chain forensics"
+    },
+    "1575619658168533002": {
+     "name": "earnings-call-osint",
+     "category": "The Lab",
+     "what": "earnings-call details"
+    },
+    "1575619671850483754": {
+     "name": "alt-data",
+     "category": "The Lab",
+     "what": "alternative data"
+    },
+    "1575619701004836955": {
+     "name": "catalyst-calendar",
+     "category": "The Lab",
+     "what": "catalyst calendar"
+    },
+    "1575619714997031082": {
+     "name": "short-reports",
+     "category": "The Lab",
+     "what": "short-seller reports"
+    },
+    "1575631771314294856": {
+     "name": "one-of-ones-radar",
+     "category": "Alpha Desk",
+     "what": "single-source supplier and stake events"
+    },
+    "1575631831221403818": {
+     "name": "take-private-radar",
+     "category": "Alpha Desk",
+     "what": "13D filings with activist / take-private language"
+    },
+    "1575631902444888205": {
+     "name": "contract-policy-tape",
+     "category": "Alpha Desk",
+     "what": "USTR, Commerce, policy and contract actions"
+    },
+    "1575632537647194314": {
+     "name": "buried-in-the-filings",
+     "category": "The Engine",
+     "what": "10-Q/10-K details that differ from headlines"
+    },
+    "1575632554307092661": {
+     "name": "domino-effect",
+     "category": "The Engine",
+     "what": "second-order effects of policy on named companies"
+    },
+    "1575632570400641024": {
+     "name": "ceo-tells",
+     "category": "The Engine",
+     "what": "earnings-call language vs results"
+    },
+    "1575632586884124902": {
+     "name": "capitol-trades",
+     "category": "The Engine",
+     "what": "congressional trade disclosures (lagged)"
+    },
+    "1575632603631976678": {
+     "name": "forced-flows",
+     "category": "The Engine",
+     "what": "index changes and other forced flows"
+    },
+    "1575632619708747866": {
+     "name": "odds-gap",
+     "category": "The Engine",
+     "what": "prediction-market odds vs consensus"
+    },
+    "1575632636691357857": {
+     "name": "claude-scorecard",
+     "category": "The Engine",
+     "what": "grades the bot's own past setups"
+    },
+    "1575638021133303849": {
+     "name": "kpi-inflections",
+     "category": "The Engine",
+     "what": "KPI inflections"
+    },
+    "1575638038057451660": {
+     "name": "said-vs-did",
+     "category": "The Engine",
+     "what": "management said vs did"
+    },
+    "1575638054129897493": {
+     "name": "sandbagger-index",
+     "category": "The Engine",
+     "what": "guidance sandbagging"
+    },
+    "1575650308825157703": {
+     "name": "mystery-ticker",
+     "category": "The Arena",
+     "what": "ticker quiz from filings"
+    },
+    "1575650369055227985": {
+     "name": "bull-vs-bear",
+     "category": "The Arena",
+     "what": "bull vs bear debates"
+    },
+    "1575655949539213422": {
+     "name": "red-flag-board",
+     "category": "The Data Vault",
+     "what": "restatements, going-concern, Item 4.02"
+    },
+    "1575656097828708503": {
+     "name": "whale-tracker",
+     "category": "The Data Vault",
+     "what": "13D/13D-A large-holder buys"
+    },
+    "1575656204456173679": {
+     "name": "special-situations",
+     "category": "The Data Vault",
+     "what": "special situations"
+    },
+    "1575656308928024626": {
+     "name": "courtroom-tape",
+     "category": "The Data Vault",
+     "what": "court rulings and litigation"
+    },
+    "1575656415547228220": {
+     "name": "power-and-datacenters",
+     "category": "The Data Vault",
+     "what": "power and data-centre deals"
+    },
+    "1575656525559636128": {
+     "name": "hiring-and-layoffs",
+     "category": "The Data Vault",
+     "what": "hiring and layoffs"
+    },
+    "1575656626734637187": {
+     "name": "fcc-leaks",
+     "category": "The Data Vault",
+     "what": "FCC filings"
+    }
+   },
+   "feed_skip_channels": [
+    "x-feed",
+    "mystery-ticker",
+    "claude-scorecard"
+   ],
+   "feed_authors": [
+    "Claude",
+    "MonitoRSS",
+    "YAGPDB.xyz"
+   ],
+   "feed_only_channels": [
+    "claudes-daily-brief",
+    "x-feed",
+    "breaking-news",
+    "sec-filings",
+    "gov-contracts",
+    "one-of-ones",
+    "one-of-ones-radar",
+    "take-private-radar",
+    "contract-policy-tape"
+   ]
   }
  },
  "odds_keywords": [
@@ -224,5 +437,97 @@
   "ASAP"
  ],
  "personal_action_regex": "\\b(grabbed|added|adding|initiated|opened|bought|buying|sold|selling|trimm(?:ed|ing)|took profits?|taking (?:some )?(?:off|profits)|i have a position|my position|in at|entered|exited|closed my)\\b",
- "extra_known_tickers": []
+ "extra_known_tickers": [],
+ "feed_ticker_stopwords": [
+  "KB",
+  "ET",
+  "PT",
+  "SE",
+  "SK",
+  "PCE",
+  "AA",
+  "KOSPI",
+  "KOSDAQ",
+  "TAIEX",
+  "IDIQ",
+  "GDP",
+  "ISM",
+  "FCC",
+  "USTR",
+  "BIS",
+  "DOD",
+  "DOW",
+  "SEC",
+  "FDA",
+  "PDUFA",
+  "NRR",
+  "ARR",
+  "FCF",
+  "ACV",
+  "RPO",
+  "TCV",
+  "CVR",
+  "EMS",
+  "BCI",
+  "ASIC",
+  "ODM",
+  "DC",
+  "DCS",
+  "SSD",
+  "GPU",
+  "HBM",
+  "NAND",
+  "DRAM",
+  "MY",
+  "SG",
+  "TH",
+  "TW",
+  "KR",
+  "JP",
+  "CN",
+  "NQ",
+  "ES",
+  "YM",
+  "WTI",
+  "FOMC",
+  "CPI",
+  "JOLTS",
+  "IEEPA",
+  "MFN",
+  "PO",
+  "CEO",
+  "CFO",
+  "BOD",
+  "ETF",
+  "IPO",
+  "LTA",
+  "AI",
+  "US",
+  "EU",
+  "UK",
+  "IGAN",
+  "GA",
+  "FY",
+  "QOQ",
+  "YOY",
+  "NYSE",
+  "NASDAQ",
+  "AMEX",
+  "OTC",
+  "SIX",
+  "TSE",
+  "RSS",
+  "USD",
+  "EUR",
+  "KRW",
+  "TWD",
+  "JPY",
+  "ALL",
+  "NEW",
+  "TOP",
+  "WHY",
+  "NOT",
+  "CASH",
+  "BTC"
+ ]
 }

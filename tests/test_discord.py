@@ -94,3 +94,24 @@ def test_harvest_rules(tmp_path):
     # members of one server are one independent source
     assert s.source_id(ds["rare earth s"].handle) == s.source_id(ds["Was eying MP"].handle)
     assert s.source_id(owner.handle) == "pennycheck"
+
+
+def test_feeds_are_reported_not_scored(tmp_path):
+    from datetime import date
+    from themeengine.discord import harvest_discord
+    from themeengine.feeds import build_feeds
+    s = env(tmp_path)
+    ib = "1575619470087553204"  # insider-buys, an automated channel in config/discord.json
+    b = {"server": "UXS", "guild": G, "fetched_at": "2026-11-30T00:00:00Z", "reader": "test", "channels": {ib: {
+        "name": "insider-buys", "stat": {"n": 1, "reachedEnd": True, "reachedStart": True, "wrong": 0},
+        "msgs": [m("1575700000000000000", "Claude", "2026-11-29T12:00:00Z", bot=True,
+                   embed="Cluster buy: $BORR 2 insiders $81.9m; also $ZZZQ"),
+                 m("1575700000000000001", "Back to Scott", "2026-11-29T12:05:00Z", text="I loaded more $ABVX in the 60s")]}}}
+    import_batch(s, b)
+    ms, stats = harvest_discord(s, set(), {})
+    assert [x.text for x in ms] == ["I loaded more $ABVX in the 60s"]  # member chat in a bot channel = people
+    assert stats.get("feeds (reported separately)") == 1
+    fd = build_feeds(s, date(2026, 11, 30), set(), {"BORR": ["energy"]}, {"drill": {"BORR"}})
+    ch = next(c for c in fd["channels"] if c["name"] == "insider-buys")
+    assert ch["window"] == 1 and ch["top_tickers"][:2] == ["BORR", "ZZZQ"]
+    assert fd["tickers"]["BORR"]["themes"] == ["drill", "energy"] and fd["tickers"]["ZZZQ"]["themes"] == []

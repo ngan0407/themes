@@ -380,6 +380,9 @@
   "consumer": "Consumer",
   "healthcare": "Healthcare",
   "export-controls": "Export controls",
-  "power": "Power / data centres"
+  "power": "Power / data centres",
+  "ai-capex": "AI capex",
+  "optical": "Optical networking",
+  "nand": "NAND"
  }
 }
