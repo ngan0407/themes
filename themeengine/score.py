@@ -27,7 +27,7 @@ from collections import Counter
 from datetime import date, timedelta
 
 from .config import Settings
-from .models import Mention, Theme
+from .models import NOT_PEOPLE, Mention, Theme
 from .prices import Prices, corr, excess_move
 
 CONF = {"High": 1.0, "Medium": 0.6, "Low": 0.3}
@@ -47,7 +47,7 @@ def volume(mentions: list[Mention], s: Settings, as_of: date) -> tuple[int, int]
     w = s.windows
     r0 = as_of - timedelta(days=w["recent_days"])
     p0 = r0 - timedelta(days=w["prior_days"])
-    tagged = [m for m in mentions if m.source != "x-call" and any(t not in s.context_tags for t in m.tags)]
+    tagged = [m for m in mentions if m.source not in ("x-call", "transcript") and any(t not in s.context_tags for t in m.tags)]
     return (sum(1 for m in tagged if r0 < m.day <= as_of), sum(1 for m in tagged if p0 < m.day <= r0))
 
 
@@ -62,7 +62,7 @@ def score_theme(t: Theme, s: Settings, as_of: date, cohorts: dict[str, str], coh
     notes: dict[str, str] = {}
 
     # breadth (independent sources)
-    people = [m for m in ms + cs if m.handle and m.source != "records"]
+    people = [m for m in ms + cs if m.handle and m.source not in NOT_PEOPLE]
     records = [m for m in ms if m.source == "records"]
     srcs = {s.source_id(m.handle) for m in people}
     groups = {cohorts.get(m.handle.lower(), "?") for m in people}
@@ -87,8 +87,9 @@ def score_theme(t: Theme, s: Settings, as_of: date, cohorts: dict[str, str], coh
         t.direction = "mixed"
 
     # acceleration
-    recent = [m for m in t.mentions if m.day > as_of - timedelta(days=w["recent_days"])]
-    prior = [m for m in t.mentions
+    talk = [m for m in t.mentions if m.source != "transcript"]  # quarterly events are not chatter
+    recent = [m for m in talk if m.day > as_of - timedelta(days=w["recent_days"])]
+    prior = [m for m in talk
              if as_of - timedelta(days=w["recent_days"] + w["prior_days"]) < m.day <= as_of - timedelta(days=w["recent_days"])]
     prior_rate = len(prior) / (w["prior_days"] / w["recent_days"])
     if vol:

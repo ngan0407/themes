@@ -8,12 +8,14 @@ from datetime import date
 # kind of evidence, per the design brief: opinion / data point / action. Calls are opinions with
 # a position attached, kept separate so they can feed conviction.
 KINDS = ("opinion", "data", "action", "call")
+# sources that are evidence, not people: never breadth, never create a theme, never acceleration
+NOT_PEOPLE = ("records", "transcript")
 
 
 @dataclass
 class Mention:
     id: str
-    source: str                 # "x-insight" | "x-call" | (v1+) "discord", "transcript", "news"
+    source: str                 # "x-insight" | "x-call" | "discord" | "records" | "transcript"
     day: date
     handle: str
     text: str

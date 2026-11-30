@@ -217,6 +217,8 @@ def harvest(s: Settings) -> Harvest:
     validate_tags(h, s)
     tag_discord(h, s)
     tag_records(h, s)
+    from .transcripts import tag_transcripts
+    tag_transcripts(h, s)
     return h
 
 

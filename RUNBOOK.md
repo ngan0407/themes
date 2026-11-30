@@ -23,6 +23,9 @@ Everything is read-only towards X, Discord and the X consensus system.
    - this engine's own state: `E:\Claude_Projects\Themes\data\discord\<guild>\{messages.jsonl,state.json}`,
      `data\sources\events.jsonl`
      and the latest `data\boards\*.json` (comparison base)
+   - the transcript engine's drop-in files, read-only (skip if the folder is missing; the board still builds):
+     `E:\Claude_Projects\Transcripts\data\transcripts\**\*.json` (not the .txt texts), `reports\deepdive\*.json`,
+     `config\deepdive\*.json` (requests carry the theme key a dossier was raised for)
 2. **Discord cursors**: `python run.py discord-cursors` (channel id → last message id read).
 3. **Read Discord** (Claude in Chrome, new tab, read-only):
    - open `https://discord.com/channels/<guild>` (never click in the chat box; never type)
@@ -40,7 +43,7 @@ Everything is read-only towards X, Discord and the X consensus system.
    save to `data/sources/inbox/<date>_wargov.json`, then `python run.py import-contracts <file>`.
 4. **Import**: `python run.py discord-import data/discord/inbox/<file>.json` → must print `no gaps`.
    If it lists gaps, re-read those channels from their cursor and import again.
-5. **Board**: `python run.py board --x-root <staged X folder>` (laptop users: add `--fetch-prices`).
+5. **Board**: `python run.py board --x-root <staged X folder> --transcripts-root <staged Transcripts folder>` (laptop users: add `--fetch-prices`).
 6. **Claude's analysis**: read `data/boards/<date>.json` and write `data/analysis/<date>.json`:
    summary_title, summary_text, summary_points (bold lead-ins: Best off-basket idea / Most contested / Outlier /
    Smart money / Avoid), regime (paragraphs), debates (Consensus / Divergence / Outlier bullets),
@@ -55,3 +58,17 @@ Everything is read-only towards X, Discord and the X consensus system.
    `reports\` PDF) and send the PDF to the user as a private file (never an artifact: it holds
    subscriber/member content).
 9. **Attachments** are only logged (count + message link); opening one needs the user's approval.
+
+## Theme deep dive from this chat ("deep dive <theme>")
+The theme engine raises the request; the transcript engine runs it (it owns the SEC full-text search and the dossier).
+1. Build the request from the latest board: `python run.py deepdive-request <theme_key> --title "..." --thesis "..."
+   --terms "a,b,c"` (in the chat: run it on staged copies with `--transcripts-root` pointing at a scratch folder, then
+   commit the file). It is written in the transcript engine's request format to
+   `E:\Claude_Projects\Transcripts\config\deepdive\<slug>.json` (the agreed drop-in; never overwrites an existing
+   request) with `theme_key`, candidates (theme tickers + radar names in the theme), cohort context (strongest
+   people evidence) and kill criteria, plus a copy in `data\deepdive_requests\`. Add the user's article/post: theme
+   card fields `source`, `confirmed`, `interpretation`.
+2. Start it from the transcript desk in Chrome (http://127.0.0.1:8766): `deepdive <slug>`; follow the log there.
+3. The transcript engine's own review step (check quotes, `analysis.json`, `--stage rank`) follows its RUNBOOK.
+4. Next theme board: the dossier `reports\deepdive\<date>_<slug>.json` is linked to the theme by `theme_key` and shown
+   in the PDF ("Deep dive" section: hidden beneficiaries with quotes, smart-money cross-check, kill criteria).

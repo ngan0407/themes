@@ -1,7 +1,8 @@
 {
-  "note": "Theme engine settings. Paths to other systems are read-only inputs; the engine works if they are missing.",
+  "note": "Theme engine settings. Paths to other systems are read-only inputs; the engine works if they are missing. transcripts_root: the transcript engine (management statements and deep-dive dossiers).",
   "inputs": {
-    "x_root": "E:\\Claude_Projects\\X"
+    "x_root": "E:\\Claude_Projects\\X",
+    "transcripts_root": "E:\\Claude_Projects\\Transcripts"
   },
   "windows": {
     "score_days": 30,

@@ -117,8 +117,8 @@ def build_report(board: dict, analysis: dict | None, labels: dict, chart: Path |
         "title": f"Theme Engine · {_fmt_day(day)}",
         "subtitle": "Durable themes found early, biased to high reward/risk names that do not move with the AI/semis basket",
         "meta": [
-            ["Inputs", "X consensus reports and theses (read-only); pennycheck's subscriber Discord (private); official "
-                       "records: OpenInsider Form 4 buys, SEC 13D/13D-A and 8-K Item 4.02, war.gov contracts, Federal Register."],
+            ["Inputs", "X consensus reports and theses (read-only); pennycheck's subscriber Discord (private); transcript "
+                       "engine (management statements, deep dives); official records: OpenInsider Form 4 buys, SEC 13D/13D-A and 8-K Item 4.02, war.gov contracts, Federal Register."],
             ["Compared to", f"Board of {_esc(board.get('compared_to', ''))}. Independent sources this run: "
                             f"{_esc(meta.get('cohort_size', '–'))}."],
             ["How to read", "The score ranks attention and evidence quality, then marks down themes whose names already "
@@ -200,6 +200,16 @@ def build_report(board: dict, analysis: dict | None, labels: dict, chart: Path |
         inval = v.get("invalidation") or "; ".join(t.get("kill_criteria", [])[:3])
         if inval:
             kv.append([_col("Invalidation", "#B7791F"), _esc(inval)])
+        mg = t.get("management")
+        if mg:
+            line = (f"<b>{mg['confirms']}</b> confirm, <b>{mg['challenges']}</b> challenge, {mg['new']} new "
+                    f"({_esc(', '.join(mg['companies'][:6]))}, last 120 days).")
+            for lab, key in (("confirms", "top_confirms"), ("challenges", "top_challenges")):
+                if mg[key]:
+                    q = mg[key][0]
+                    line += f"<br/>{lab.capitalize()[:-1] if lab.endswith('s') else lab}: <b>{_esc(q['ticker'])}</b> " \
+                            f"({_esc(q['day'])}) '{_esc(_short(q['quote'].split(': ', 1)[-1], 200))}'"
+            kv.append([_col("Management", "#6B46C1"), line])
         sc = t["scores"]
         kv.append(["<b>Data</b>", f"Main tickers: {_esc(', '.join(t['first_order']) or 'none yet')}. Breadth "
                                   f"{sc.get('breadth', 0):.2f}, conviction {sc.get('conviction', 0):.2f}, acceleration "
@@ -211,6 +221,55 @@ def build_report(board: dict, analysis: dict | None, labels: dict, chart: Path |
         if ev:
             blocks.append({"type": "bullets", "items": ev})
     rep["sections"].append({"heading": "4. Theme by theme", "blocks": blocks})
+
+    # ---- management on record (transcript engine)
+    mrows = []
+    for t in themes:
+        mg = t.get("management")
+        if not mg:
+            continue
+        q = (mg["top_confirms"] or mg["top_challenges"] or mg["top_new"] or [{}])[0]
+        mrows.append([f"<b>{_esc(L(t['key']))}</b>", _col(str(mg["confirms"]), "#2F855A"),
+                      _col(str(mg["challenges"]), "#C53030") if mg["challenges"] else "0", str(mg["new"]),
+                      _esc(", ".join(mg["companies"][:5])),
+                      (f"<b>{_esc(q.get('ticker', ''))}</b> ({_esc(q.get('day', ''))}): '{_esc(_short(q.get('quote', '').split(': ', 1)[-1], 170))}'"
+                       if q else "")])
+    if mrows:
+        mblocks = [{"type": "para", "text": "What company executives said on the record (earnings calls, results releases, "
+                                            "shareholder letters), from the transcript engine. One count per event, theme and "
+                                            "direction. It feeds the data/action score as evidence, never the people counts; a "
+                                            "challenge counts against the theme."}]
+        if a.get("management_summary"):
+            mblocks.append({"type": "bullets", "items": a["management_summary"]})
+        mblocks.append({"type": "table", "columns": ["Theme", "Conf.", "Chall.", "New", "Companies", "Strongest statement"],
+                        "widths": [0.15, 0.08, 0.09, 0.06, 0.16, 0.46], "rows": mrows,
+                        "note": "Coverage is limited to the names the transcript engine has processed so far."})
+        rep["sections"].append({"heading": "5. Management on record", "blocks": mblocks})
+    for d in board.get("deepdives") or []:
+        hid = [[f"<b>{_esc(r['ticker'])}</b>", _esc(r["company"][:28]), _esc(_short(r["reason"], 110)),
+                f"'{_esc(_short(r['quote'], 170))}'" if r["quote"] else "",
+                (_col(_esc(r["radar"]), "#2F855A") if r["radar"] else "–") + (" " + _col("red flag", "#C53030") if r["red_flag"] else "")]
+               for r in d["hidden"]]
+        dblocks = [{"type": "callout", "tone": "warn" if d["status"] != "confirmed" else "good",
+                    "title": f"{_esc(d['theme'])} · status: {_esc(d['status'])}", "text": _esc(d["thesis"])},
+                   {"type": "para", "text": f"Linked themes: <b>{_esc(', '.join(L(x) for x in d['linked_themes']) or 'none')}</b>. "
+                                            f"Dossier {_esc(d['date'])}: {d['counts'].get('hidden', 0)} hidden, "
+                                            f"{d['counts'].get('obvious', 0)} obvious, {d['counts'].get('at_risk', 0)} at-risk names."}]
+        notes = (a.get("deepdive_notes") or {}).get(d["slug"])
+        if notes:
+            dblocks.append({"type": "bullets", "items": notes})
+        if hid:
+            dblocks.append({"type": "table", "columns": ["Ticker", "Company", "Why it ranks", "On-record quote", "Smart money"],
+                            "widths": [0.08, 0.17, 0.25, 0.38, 0.12], "rows": hid,
+                            "note": "Hidden = smaller or under-covered companies with specific, recent mentions that are not on "
+                                    "the cohort or Discord radar. Smart money: official records on the name (theme engine radar)."})
+        if d["obvious"]:
+            dblocks.append({"type": "para", "text": "<b>Obvious (often priced in):</b> " + _esc(", ".join(r["ticker"] for r in d["obvious"]))})
+        if d["at_risk"]:
+            dblocks.append({"type": "para", "text": "<b>At risk (sample):</b> " + _esc(", ".join(r["ticker"] for r in d["at_risk"]))})
+        if d["kill_criteria"]:
+            dblocks.append({"type": "para", "text": "<b>Kill criteria:</b> " + _esc(" | ".join(d["kill_criteria"]))})
+        rep["sections"].append({"heading": f"5b. Deep dive: {_esc(_short(d['theme'], 70))}", "blocks": dblocks})
 
     # ---- 5 radar
     radar = board.get("radar", [])
@@ -294,6 +353,12 @@ def build_report(board: dict, analysis: dict | None, labels: dict, chart: Path |
     if ctx:
         blocks.append({"type": "para", "text": f'<font color="#5B6470">Market-context tags set aside (not themes): {ctx}</font>'})
     rep["sections"].append({"heading": "Appendix: full scores", "blocks": blocks})
+    n = 0
+    for sec in rep["sections"]:  # sections appear only when they have content: number them in order
+        m = re.match(r"^\d+[a-z]?\. (.*)$", sec["heading"])
+        if m:
+            n += 1
+            sec["heading"] = f"{n}. {m[1]}"
     return rep
 
 

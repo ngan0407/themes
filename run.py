@@ -28,6 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("board")
     b.add_argument("--as-of", type=date.fromisoformat, default=date.today())
     b.add_argument("--x-root")
+    b.add_argument("--transcripts-root", help="transcript engine folder (default: config inputs.transcripts_root)")
     b.add_argument("--fetch-prices", action="store_true")
     b.add_argument("--no-prices", action="store_true")
     di = sub.add_parser("discord-import")
@@ -41,11 +42,31 @@ def main(argv: list[str] | None = None) -> int:
     rp.add_argument("--date", default=date.today().isoformat())
     ie = sub.add_parser("import-contracts", help="war.gov rows read in the browser (data/sources/inbox/*_wargov.json)")
     ie.add_argument("batch")
+    dr = sub.add_parser("deepdive-request", help="hand a theme deep dive to the transcript engine")
+    dr.add_argument("theme_key", help="theme key on the latest board (e.g. cyber)")
+    dr.add_argument("--title", help="theme title for the dossier (default: the theme's label)")
+    dr.add_argument("--thesis", default="")
+    dr.add_argument("--terms", default="", help="extra search terms, comma-separated")
+    dr.add_argument("--slug")
+    dr.add_argument("--board", help="board JSON (default: newest data/boards/*.json)")
+    dr.add_argument("--transcripts-root")
+    dr.add_argument("--force", action="store_true", help="overwrite an existing request of the same slug")
     d = sub.add_parser("doctor")
     d.add_argument("--x-root")
+    d.add_argument("--transcripts-root")
     a = ap.parse_args(argv)
 
-    s = load_settings(x_root=getattr(a, "x_root", None))
+    s = load_settings(x_root=getattr(a, "x_root", None), transcripts_root=getattr(a, "transcripts_root", None))
+    if a.cmd == "deepdive-request":
+        from themeengine.transcripts import build_request, write_request
+        bp = Path(a.board) if a.board else max((s.data_dir / "boards").glob("????-??-??.json"))
+        tags = json.loads((s.root / "config" / "tags.json").read_text(encoding="utf-8"))
+        req = build_request(json.loads(bp.read_text(encoding="utf-8")), a.theme_key, slug=a.slug, title=a.title,
+                            thesis=a.thesis, terms=[t.strip() for t in a.terms.split(",") if t.strip()],
+                            keywords=s.keywords, labels=tags.get("labels", {}))
+        print(write_request(s, req, force=a.force))
+        print(f"next: start 'deepdive {req['slug']}' from the transcript desk (http://127.0.0.1:8766)")
+        return 0
     if a.cmd == "discord-import":
         from themeengine.discord import import_batch
         for f in a.batch:
@@ -90,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     h = harvest(s)
     if a.cmd == "doctor":
-        print(json.dumps({"x_root": str(s.x_root), "sources": h.sources, "mentions": len(h.mentions),
+        print(json.dumps({"x_root": str(s.x_root), "transcripts_root": str(s.transcripts_root), "sources": h.sources, "mentions": len(h.mentions),
                           "theses": len(h.theses), "cohort_handles": len(h.cohorts),
                           "warnings": h.warnings[:20]}, indent=1))
         return 0

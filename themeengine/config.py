@@ -33,6 +33,7 @@ class Settings:
     ticker_aliases: dict[str, str] = field(default_factory=dict)
     price_symbols: dict[str, str] = field(default_factory=dict)
     group_of: dict[str, str] = field(default_factory=dict)  # handle(lower) -> independence group
+    transcripts_root: Path | None = None  # transcript engine folder (read-only); missing -> source skipped
 
     @property
     def data_dir(self) -> Path:
@@ -50,17 +51,19 @@ def _read(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def load_settings(root: Path | None = None, x_root: str | None = None) -> Settings:
+def load_settings(root: Path | None = None, x_root: str | None = None, transcripts_root: str | None = None) -> Settings:
     root = root or ROOT
     cfg = root / "config"
     s = _read(cfg / "settings.json")
     tags = _read(cfg / "tags.json")
     uni = _read(cfg / "universe.json")
     xr = x_root or os.environ.get("THEMES_X_ROOT") or s.get("inputs", {}).get("x_root")
+    tr = transcripts_root or os.environ.get("THEMES_TRANSCRIPTS_ROOT") or s.get("inputs", {}).get("transcripts_root")
     groups = s.get("independence_groups", {})
     st = Settings(
         root=root,
         x_root=Path(xr) if xr else None,
+        transcripts_root=Path(tr) if tr else None,
         windows=s["windows"],
         thresholds=s["thresholds"],
         weights=s["weights"],

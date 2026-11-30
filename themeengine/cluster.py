@@ -19,7 +19,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 
 from .config import Settings
-from .models import Harvest, Mention, Theme
+from .models import NOT_PEOPLE, Harvest, Mention, Theme
 
 
 def _in_window(m: Mention, start: date, end: date) -> bool:
@@ -30,7 +30,10 @@ def build_themes(h: Harvest, s: Settings, as_of: date) -> tuple[list[Theme], dic
     w, th = s.windows, s.thresholds
     start = as_of - timedelta(days=max(w["score_days"], w["dead_after_days"]) + w["prior_days"])
     pool = [m for m in h.mentions if _in_window(m, start, as_of)]
-    talk = [m for m in pool if m.source != "x-call"]
+    # management statements (transcripts) join themes after they are formed: they never shape a theme's tags,
+    # merges or main tickers
+    mgmt = [m for m in pool if m.source == "transcript"]
+    talk = [m for m in pool if m.source not in ("x-call", "transcript")]
     calls = [m for m in pool if m.source == "x-call"]
 
     context = Counter()
@@ -44,7 +47,7 @@ def build_themes(h: Harvest, s: Settings, as_of: date) -> tuple[list[Theme], dic
 
     # a theme needs people talking about it; official records confirm themes but never create them
     cands = {t: ms for t, ms in tag_ms.items()
-             if sum(1 for m in ms if m.source != "records") >= th["min_mentions"]}
+             if sum(1 for m in ms if m.source not in NOT_PEOPLE) >= th["min_mentions"]}
     # fold small tags into bigger ones they mostly co-occur with
     parent = {t: t for t in cands}
     ids = {t: {m.id for m in ms} for t, ms in cands.items()}
@@ -92,6 +95,8 @@ def build_themes(h: Harvest, s: Settings, as_of: date) -> tuple[list[Theme], dic
         th_.also_mentioned = [t for t, _ in cnt.most_common() if t not in th_.first_order and t not in so][:10]
         fo = set(th_.first_order)
         th_.calls = sorted([c for c in calls if c.tickers and c.tickers[0] in fo], key=lambda c: c.day)
+        tagset = set(th_.tags)
+        th_.mentions = sorted(th_.mentions + [m for m in mgmt if tagset & set(m.tags)], key=lambda m: m.day)
 
     # theses
     by_id = {t.id: t for t in h.theses}

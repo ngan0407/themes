@@ -21,6 +21,8 @@ def who(m) -> str:
     if m.source == "records":
         return {"openinsider": "OpenInsider (Form 4)", "sec-edgar": "SEC EDGAR", "war.gov": "war.gov",
                 "federal-register": "Federal Register"}.get(m.handle.split(":", 1)[-1], m.handle)
+    if m.source == "transcript":
+        return f"{m.tickers[0] if m.tickers else '?'} management (on record)"
     if m.source == "discord":
         parts = m.handle.split(":")
         return f"{parts[-1]} ({parts[1].upper()} Discord)" if m.handle.startswith("discord:") else f"@{m.handle} (Discord)"
@@ -56,6 +58,12 @@ def to_markdown(b: Board, max_evidence: int = 6) -> str:
         if t.calls:
             out.append("- Calls: " + "; ".join(f"@{c.handle} {c.direction} {c.tickers[0]} {c.horizon} {c.day} [{c.status}]"
                                               for c in t.calls[-8:]))
+        mg = b.management.get(t.key)
+        if mg:
+            out.append(f"- Management on record: {mg['confirms']} confirm / {mg['challenges']} challenge / {mg['new']} new "
+                       f"({', '.join(mg['companies'][:6])})")
+            for q in (mg["top_confirms"][:1] + mg["top_challenges"][:1]):
+                out.append(f"  - {q['day']} {q['ticker']}: {q['quote'][:220]}")
         out.append("- Kill criteria: " + " | ".join(t.kill_criteria))
         if t.killed_by:
             out.append("- **Fired:** " + "; ".join(t.killed_by))
@@ -73,6 +81,10 @@ def to_markdown(b: Board, max_evidence: int = 6) -> str:
                        f"| {', '.join(k.replace('_', ' ') + ' ' + str(n) for k, n in r.kinds.items())} | {', '.join(r.themes) or '—'} |")
         if neg:
             out += ["", "Red flags (restatement filings): " + ", ".join(f"{r.ticker} ({r.company[:30]})" for r in neg)]
+    for d in b.deepdives:
+        out += ["", f"## Deep dive: {d['theme']} ({d['date']}, {d['status']}; themes: {', '.join(d['linked_themes']) or 'none'})",
+                "", "Hidden beneficiaries: " + "; ".join(f"{r['ticker']} ({r['company'][:30]})" + (f" [radar: {r['radar']}]" if r['radar'] else "")
+                                                         for r in d["hidden"][:10])]
     fd = b.feeds or {}
     live = [c for c in fd.get("channels", []) if c["window"] and not c["skipped"]]
     if live:

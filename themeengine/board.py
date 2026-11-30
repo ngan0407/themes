@@ -31,6 +31,8 @@ class Board:
     meta: dict = field(default_factory=dict)
     radar: dict = field(default_factory=dict)
     feeds: dict = field(default_factory=dict)
+    management: dict = field(default_factory=dict)   # theme -> on-record management summary (transcript engine)
+    deepdives: list = field(default_factory=list)    # transcript-engine dossiers linked to themes
 
 
 def compute(h: Harvest, s: Settings, as_of: date, prices: Prices | None) -> tuple[list[Theme], dict]:
@@ -98,6 +100,9 @@ def build_board(h: Harvest, s: Settings, as_of: date, prices: Prices | None = No
     from .radar import attach, build_radar
     radar = build_radar(s, as_of)
     attach(themes, radar)
+    from .transcripts import link_deepdives, load_deepdives, management
+    mgmt = management(themes, h.mentions, s, as_of)
+    dds = link_deepdives(load_deepdives(s), themes, s, radar)
     from .feeds import build_feeds
     from .harvest import ticker_theme_map
     known = {x for m in h.mentions for x in m.tickers} | s.ai_basket | set(s.ticker_aliases.values())
@@ -106,7 +111,7 @@ def build_board(h: Harvest, s: Settings, as_of: date, prices: Prices | None = No
     meta["dropped_since_compare"] = sorted(k for k in prev_scores if k not in {t.key for t in themes}
                                            and not any(k in t.tags for t in themes))
     return Board(as_of=as_of, themes=themes, status=status, prev_score=prev_score, compared_to=compared_to, meta=meta,
-                 radar=radar, feeds=feeds)
+                 radar=radar, feeds=feeds, management=mgmt, deepdives=dds)
 
 
 def board_json(b: Board) -> dict:
@@ -125,11 +130,13 @@ def board_json(b: Board) -> dict:
             "calls": [{"day": c.day.isoformat(), "handle": c.handle, "ticker": c.tickers[0], "direction": c.direction,
                        "horizon": c.horizon, "status": c.status, "stop": c.stop, "url": c.url} for c in t.calls],
             "evidence": [ev(m) for m in sorted(t.mentions, key=lambda m: m.day, reverse=True)],
+            "management": b.management.get(t.key),
         } for t in b.themes],
         "radar": [{"ticker": r.ticker, "company": r.company, "score": r.score, "size_rank": r.size_rank, "kinds": r.kinds,
                    "themes": r.themes, "red_flag": r.red_flag, "lines": r.lines}
                   for r in sorted(b.radar.values(), key=lambda r: -abs(r.score))],
         "feeds": b.feeds,
+        "deepdives": b.deepdives,
     }
 
 
